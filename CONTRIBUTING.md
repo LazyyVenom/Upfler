@@ -1,4 +1,4 @@
-# Contributing to Upfler
+# Contributing to UpFler
 
 Thanks for your interest in Upfler. This page explains how the repos fit together and where things go. Each code repo has its own CONTRIBUTING.md with setup, code style and the checks to run before a pull request.
 
@@ -39,4 +39,4 @@ Everyone taking part in the project is expected to follow the [Code of Conduct](
 
 ## License
 
-By contributing, you agree that your contributions are licensed under the [AGPL-3.0](LICENSE), the license used by all Upfler repos.
+By contributing, you agree that your contributions are licensed under the [AGPL-3.0](LICENSE), the license used by all UpFler repos.

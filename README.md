@@ -1,11 +1,11 @@
-# Upfler
+# UpFler
 
-Upfler is a social habit tracker. Build habits, plan your day, focus, write down what you learn, and share your progress with people who are working on themselves too. A pixel pet grows with you along the way.
+UpFler is a social habit tracker. Build habits, plan your day, focus, write down what you learn, and share your progress with people who are working on themselves too. A pixel pet grows with you along the way.
 
 - Website: [upfler.com](https://upfler.com)
 - iPhone and Apple Watch: App Store, coming soon
 - Android: Google Play, coming soon
-- Follow [@upfler](https://upfler.com/u/upfler) on Upfler for updates
+- Follow [@upfler](https://upfler.com/u/upfler) on UpFler for updates
 
 This repo is the project's front page. The code lives in three repos, listed [below](#repositories).
 
@@ -33,7 +33,7 @@ flowchart LR
         watch["Apple Watch<br/>SwiftUI"]
     end
 
-    api["Upfler API<br/>FastAPI"]
+    api["UpFler API<br/>FastAPI"]
     pg[("PostgreSQL")]
     redis[("Redis")]
     posthog["PostHog<br/>analytics"]
@@ -159,4 +159,4 @@ Please report vulnerabilities privately to **upfler25@gmail.com**, not in a publ
 
 ## License
 
-Upfler is licensed under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`). All three code repos use the same license.
+UpFler is licensed under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`). All three code repos use the same license.
