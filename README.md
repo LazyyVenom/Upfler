@@ -3,7 +3,7 @@
 UpFler is a social habit tracker. Build habits, plan your day, focus, write down what you learn, and share your progress with people who are working on themselves too. A pixel pet grows with you along the way.
 
 - Website: [upfler.com](https://upfler.com)
-- iPhone and Apple Watch: App Store, coming soon
+- iPhone and Apple Watch: [App Store](https://apps.apple.com/app/id6840270279)
 - Android: Google Play, coming soon
 - Follow [@upfler](https://upfler.com/u/upfler) on UpFler for updates
 
