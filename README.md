@@ -7,7 +7,7 @@ UpFler is a social habit tracker. Build habits, plan your day, focus, write down
 - Android: Google Play, coming soon
 - Follow [@upfler](https://upfler.com/u/upfler) on UpFler for updates
 
-This repo is the project's front page. The code lives in three repos, listed [below](#repositories).
+All the code lives in this repo: the API, the website and the apps.
 
 ## Features
 
@@ -62,34 +62,29 @@ flowchart LR
 - Google sign-in goes through the API. Sign in with Apple is verified by the API.
 - PostHog collects product analytics and, on the API, error tracking, logs and metrics. It's optional and off when no key is set.
 
-## Repositories
+## What's inside
 
-| Repo | What it is | Stack |
+| Folder | What it is | Stack |
 |---|---|---|
-| [Upfler_Backend](https://github.com/LazyyVenom/Upfler_Backend) | The API | Python 3.13, FastAPI, SQLAlchemy 2, Alembic, PostgreSQL, uv |
-| [Upfler_ReactWeb](https://github.com/LazyyVenom/Upfler_ReactWeb) | The website and web app | React 19, TypeScript, Vite 7, Tailwind CSS v4, zustand, Vitest |
-| [Upfler_Mobile](https://github.com/LazyyVenom/Upfler_Mobile) | iPhone and Android apps, Apple Watch companion | Flutter, Riverpod, go_router, dio, SwiftUI for the watch |
+| [backend](backend) | The API | Python 3.13, FastAPI, SQLAlchemy 2, Alembic, PostgreSQL, uv |
+| [website](website) | The website and web app | React 19, TypeScript, Vite 7, Tailwind CSS v4, zustand, Vitest |
+| [mobile](mobile) | iPhone and Android apps, Apple Watch companion | Flutter, Riverpod, go_router, dio, SwiftUI for the watch |
 
 ## Quickstart: run the whole stack locally
 
-You need Git, Docker, [uv](https://docs.astral.sh/uv/), Node.js 20.19+ or 22.12+, and [Flutter](https://docs.flutter.dev/get-started/install) (stable). For the iOS app you need macOS with Xcode; for Android, Android Studio and JDK 17. Each repo's README has the full details.
+You need Git, Docker, [uv](https://docs.astral.sh/uv/), Node.js 20.19+ or 22.12+, and [Flutter](https://docs.flutter.dev/get-started/install) (stable). For the iOS app you need macOS with Xcode; for Android, Android Studio and JDK 17. Each folder's README has the full details.
 
-### 1. Clone the repos
+### 1. Clone the repo
 
 ```sh
-mkdir upfler && cd upfler
 git clone https://github.com/LazyyVenom/Upfler.git
-git clone https://github.com/LazyyVenom/Upfler_Backend.git
-git clone https://github.com/LazyyVenom/Upfler_ReactWeb.git
-git clone https://github.com/LazyyVenom/Upfler_Mobile.git
+cd Upfler
 ```
 
 ### 2. Start Postgres and Redis
 
 ```sh
-cd Upfler
 docker compose up -d
-cd ..
 ```
 
 This starts PostgreSQL 15 on `localhost:5432` (database `upfler`, user `user`, password `password`) and Redis on `localhost:6379`. These credentials are for local development only.
@@ -97,7 +92,7 @@ This starts PostgreSQL 15 on `localhost:5432` (database `upfler`, user `user`, p
 ### 3. Run the API
 
 ```sh
-cd Upfler_Backend
+cd backend
 uv sync
 cp .env.example .env
 ```
@@ -116,10 +111,10 @@ The API runs on `http://127.0.0.1:8000`, with interactive docs at `/docs`. The d
 
 ### 4. Run the website
 
-In a new terminal:
+In a new terminal, from the root of the repo:
 
 ```sh
-cd Upfler_ReactWeb
+cd website
 npm ci
 cp .env.example .env
 ```
@@ -134,10 +129,10 @@ Open `http://localhost:5173`. The website signs in with Google, which needs your
 
 ### 5. Run the mobile app
 
-In a new terminal, with an iOS simulator or Android emulator running:
+In a new terminal, from the root of the repo, with an iOS simulator or Android emulator running:
 
 ```sh
-cd Upfler_Mobile
+cd mobile
 flutter pub get
 
 # iOS simulator
@@ -151,7 +146,7 @@ Tap "Sign in with password" and use the `demo` user.
 
 ## Contributing
 
-Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for how the repos fit together and where to open issues, then the CONTRIBUTING.md in the repo you want to change. Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for how the parts fit together, then the CONTRIBUTING.md in the folder you want to change. Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Security
 
@@ -159,4 +154,4 @@ Please report vulnerabilities privately to **upfler25@gmail.com**, not in a publ
 
 ## License
 
-UpFler is licensed under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`). All three code repos use the same license.
+UpFler is licensed under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`).

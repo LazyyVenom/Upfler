@@ -1,6 +1,6 @@
 # Contributing to UpFler Website
 
-Thanks for helping out. This repo is the web app. For how it fits with the API and the mobile apps, and where to open issues, see the [project index](https://github.com/LazyyVenom/Upfler).
+Thanks for helping out. This folder is the web app. For how it fits with the API and the mobile apps, and where to open issues, see the [main guide](../CONTRIBUTING.md).
 
 ## Set up
 
@@ -8,7 +8,7 @@ Follow the [local setup in the README](README.md#local-setup): run the backend, 
 
 ## Branches
 
-- Branch off `master` and keep one change per branch.
+- Branch off `main` and keep one change per branch.
 - Use a short prefix that says what the branch is: `feat/`, `fix/`, `chore/`, `docs/`, `refactor/`, for example `feat/habit-reminders` or `fix/focus-fullscreen-polish`.
 
 ## Commits
@@ -94,14 +94,14 @@ npm run build
 
 ## Pull requests
 
-- Open the PR against `master`.
+- Open the PR against `main`.
 - Give it a short title and a description of what changed and why. Link the issue if there is one.
 - For UI changes, add before and after screenshots, in light and dark mode if the change affects both.
 - Keep PRs small. Large changes are easier to review when split up.
 
 ## Reporting bugs and security issues
 
-- Bugs and feature ideas: open an issue in this repo, or in the [index repo](https://github.com/LazyyVenom/Upfler/issues) if you're not sure which repo it belongs to.
-- Security issues: don't open an issue. Follow [SECURITY.md](SECURITY.md).
+- Bugs and feature ideas: open an [issue](https://github.com/LazyyVenom/Upfler/issues).
+- Security issues: don't open an issue. Follow [SECURITY.md](../SECURITY.md).
 
-By contributing, you agree that your contributions are licensed under the [AGPL-3.0](LICENSE).
+By contributing, you agree that your contributions are licensed under the [AGPL-3.0](../LICENSE).

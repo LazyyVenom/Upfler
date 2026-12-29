@@ -7,16 +7,16 @@ export const SOURCE_REPOS = [
   {
     name: "Website",
     stack: "React, TypeScript, Vite",
-    url: `${GITHUB_OWNER_URL}/Upfler_ReactWeb`,
+    url: `${SOURCE_URL}/tree/main/website`,
   },
   {
     name: "Backend",
     stack: "FastAPI, Postgres",
-    url: `${GITHUB_OWNER_URL}/Upfler_Backend`,
+    url: `${SOURCE_URL}/tree/main/backend`,
   },
   {
     name: "Mobile & Watch",
     stack: "Flutter, SwiftUI",
-    url: `${GITHUB_OWNER_URL}/Upfler_Mobile`,
+    url: `${SOURCE_URL}/tree/main/mobile`,
   },
 ] as const;

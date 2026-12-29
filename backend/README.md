@@ -2,7 +2,7 @@
 
 The API behind [UpFler](https://upfler.com), a social habit tracker. It serves the website, the iPhone and Android apps and the Apple Watch companion, and runs in production at `https://api.upfler.com`.
 
-For the big picture (what UpFler is, how the repos fit together, and a quickstart for the whole stack) see the project index: [LazyyVenom/Upfler](https://github.com/LazyyVenom/Upfler).
+For the big picture (what UpFler is, how the parts fit together, and a quickstart for the whole stack) see the [main README](../README.md).
 
 ## Tech stack
 
@@ -18,19 +18,19 @@ For the big picture (what UpFler is, how the repos fit together, and a quickstar
 ## Prerequisites
 
 - [uv](https://docs.astral.sh/uv/getting-started/installation/) (it installs Python 3.13 for you if needed, see `.python-version`)
-- PostgreSQL 15 or newer. The easiest way is the `docker-compose.yml` in the [index repo](https://github.com/LazyyVenom/Upfler), which starts Postgres on `localhost:5432` with database `upfler`, user `user` and password `password`.
+- PostgreSQL 15 or newer. The easiest way is the `docker-compose.yml` in the root of this repo, which starts Postgres on `localhost:5432` with database `upfler`, user `user` and password `password`.
 
 ## Local setup
 
 1. Clone the repo and install dependencies:
 
    ```sh
-   git clone https://github.com/LazyyVenom/Upfler_Backend.git
-   cd Upfler_Backend
+   git clone https://github.com/LazyyVenom/Upfler.git
+   cd Upfler/backend
    uv sync
    ```
 
-2. Start Postgres. From a clone of the index repo:
+2. Start Postgres. From the root of the repo:
 
    ```sh
    docker compose up -d
@@ -87,8 +87,8 @@ For the big picture (what UpFler is, how the repos fit together, and a quickstar
 
 ### Pointing a client at your local API
 
-- Website: set `VITE_API_BASE_URL=http://127.0.0.1:8000` in the website's `.env`. See [Upfler_ReactWeb](https://github.com/LazyyVenom/Upfler_ReactWeb).
-- Mobile app: run it with `--dart-define=API_BASE_URL=http://localhost:8000` on the iOS simulator, or `http://10.0.2.2:8000` on the Android emulator. See [Upfler_Mobile](https://github.com/LazyyVenom/Upfler_Mobile).
+- Website: set `VITE_API_BASE_URL=http://127.0.0.1:8000` in the website's `.env`. See [website](../website).
+- Mobile app: run it with `--dart-define=API_BASE_URL=http://localhost:8000` on the iOS simulator, or `http://10.0.2.2:8000` on the Android emulator. See [mobile](../mobile).
 
 ## Tests and lint
 
@@ -138,8 +138,8 @@ tests/               pytest suite
 ## Contributing and security
 
 - Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
-- Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). Please don't open public issues for them.
+- Report vulnerabilities privately as described in [SECURITY.md](../SECURITY.md). Please don't open public issues for them.
 
 ## License
 
-UpFler Backend is licensed under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`).
+UpFler Backend is licensed under the [GNU Affero General Public License v3.0](../LICENSE) (`AGPL-3.0-only`).

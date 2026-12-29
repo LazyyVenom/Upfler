@@ -2,7 +2,7 @@
 
 The iPhone and Android apps for [UpFler](https://upfler.com), a social habit tracker, plus the Apple Watch companion. It covers habits with streaks and heatmaps, tasks, the focus timer and stopwatch with full-screen pet mode, learnings, the social feed, pets and progress analytics.
 
-For the big picture (what UpFler is, how the repos fit together, and a quickstart for the whole stack) see the project index: [LazyyVenom/Upfler](https://github.com/LazyyVenom/Upfler).
+For the big picture (what UpFler is, how the parts fit together, and a quickstart for the whole stack) see the [main README](../README.md).
 
 ## Tech stack
 
@@ -19,15 +19,15 @@ For the big picture (what UpFler is, how the repos fit together, and a quickstar
 - [Flutter](https://docs.flutter.dev/get-started/install) on the stable channel, 3.47 or newer (Dart SDK `^3.13.5`, see `pubspec.yaml`)
 - For iOS and the watch app: macOS with Xcode. The iOS project uses Swift Package Manager for plugins, so CocoaPods is not needed.
 - For Android: Android Studio with the Android SDK, and JDK 17
-- A running UpFler API. Run the [backend](https://github.com/LazyyVenom/Upfler_Backend) locally, see its README. Without `API_BASE_URL` the app talks to the production API at `https://api.upfler.com`.
+- A running UpFler API. Run the [backend](../backend) locally, see its README. Without `API_BASE_URL` the app talks to the production API at `https://api.upfler.com`.
 
 ## Local setup
 
 1. Clone the repo and fetch packages:
 
    ```sh
-   git clone https://github.com/LazyyVenom/Upfler_Mobile.git
-   cd Upfler_Mobile
+   git clone https://github.com/LazyyVenom/Upfler.git
+   cd Upfler/mobile
    flutter pub get
    ```
 
@@ -123,8 +123,8 @@ assets/               fonts
 ## Contributing and security
 
 - Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. It covers the routing and UI library conventions.
-- Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). Please don't open public issues for them.
+- Report vulnerabilities privately as described in [SECURITY.md](../SECURITY.md). Please don't open public issues for them.
 
 ## License
 
-UpFler Mobile is licensed under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`).
+UpFler Mobile is licensed under the [GNU Affero General Public License v3.0](../LICENSE) (`AGPL-3.0-only`).

@@ -21,4 +21,4 @@ Please give us a reasonable amount of time to fix the issue before you disclose 
 
 ## Supported versions
 
-Only the latest release of each app and the current `master` branch of each repo receive security fixes.
+Only the latest release of each app and the current `main` branch receive security fixes.
