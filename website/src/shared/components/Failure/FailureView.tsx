@@ -1,0 +1,87 @@
+import { Brand } from "@/shared/components/Brand";
+import { Link } from "react-router-dom";
+import { useAuthStore } from "@/features/auth/store/authStore";
+import { FailureActions, type FailureAction } from "./FailureActions";
+import { defaultFailureActions } from "./defaultFailureActions";
+import { FailurePet } from "./FailurePet";
+import { FAILURE_COPY } from "./failureCopy";
+import type { FailureKind } from "./failureKind";
+import { useRetryOnReconnect } from "./useOnlineStatus";
+import { useFailureShown } from "./useFailureShown";
+import { useNotFoundHead } from "@/shared/seo/useNotFoundHead";
+import { NOT_FOUND_TITLE } from "@/shared/seo/site";
+
+export type FailureViewVariant = "page" | "panel" | "bare";
+
+interface FailureViewProps {
+  kind: FailureKind;
+  title?: string;
+  onRetry?: () => void;
+  actions?: FailureAction[];
+  variant?: FailureViewVariant;
+}
+
+const SHELL: Record<FailureViewVariant, string> = {
+  page: "landing-mono min-h-dvh w-full bg-ui-base",
+  panel: "flex-1 w-full min-h-[420px] rounded-2xl border border-ui-border bg-ui-surface",
+  bare: "w-full min-h-[360px]",
+};
+
+export function FailureView({
+  kind,
+  title,
+  onRetry,
+  actions,
+  variant = "page",
+}: FailureViewProps) {
+  const isLoggedIn = useAuthStore((s) => Boolean(s.accessToken));
+  useRetryOnReconnect(kind === "offline" || kind === "server" ? onRetry : undefined);
+  useFailureShown(kind);
+  useNotFoundHead(kind === "notFound");
+  const copy = FAILURE_COPY[kind];
+  const page = variant === "page";
+  const resolved = actions ?? defaultFailureActions(kind, isLoggedIn, onRetry);
+
+  return (
+    <div
+      role={kind === "notFound" ? undefined : "alert"}
+      className={`relative overflow-hidden text-ui-text flex flex-col ${SHELL[variant]}`}
+    >
+      {kind === "notFound" && (
+        <>
+          <title>{NOT_FOUND_TITLE}</title>
+          <meta name="robots" content="noindex" />
+        </>
+      )}
+      {page && (
+        <header className="relative z-10 w-full flex items-center px-5 sm:px-8 py-5">
+          <Link to={isLoggedIn ? "/home" : "/"} className="shrink-0">
+            <Brand />
+          </Link>
+        </header>
+      )}
+      {copy.code && (
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none select-none absolute left-1/2 -translate-x-1/2 font-black tracking-tighter leading-none text-ui-text opacity-[0.045] ${page ? "top-1/2 -translate-y-1/2 text-[clamp(9rem,34vw,26rem)]" : "top-1/2 -translate-y-1/2 text-[clamp(7rem,22vw,14rem)]"}`}
+        >
+          {copy.code}
+        </span>
+      )}
+      <div
+        className={`failure-view-enter relative z-10 flex-1 flex flex-col items-center justify-center text-center gap-5 px-6 ${page ? "pb-20" : "py-10"}`}
+      >
+        <FailurePet kind={kind} size={page ? 144 : 112} />
+        <div className="flex flex-col items-center gap-2 max-w-sm">
+          <h1 className={`font-bold tracking-tight text-ui-text-heading ${page ? "text-2xl sm:text-3xl" : "text-xl"}`}>
+            {title ?? copy.title}
+          </h1>
+          <p className="text-sm text-ui-text-muted leading-relaxed">{copy.body}</p>
+        </div>
+        <FailureActions actions={resolved} />
+      </div>
+    </div>
+  );
+}
+
+export default FailureView;

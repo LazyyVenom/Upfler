@@ -1,0 +1,100 @@
+import { useEffect, useState } from "react";
+import { useAnalyticsStore } from "@/features/analytics/store/analyticsStore";
+import { useUserHabitDataStore } from "@/features/habits/store/userHabitProgressStore";
+import HabitSelector from "@/features/analytics/components/HabitSelector";
+import PeriodSelector from "@/features/analytics/components/PeriodSelector";
+import HabitHeatmapCalendar from "@/features/analytics/components/HabitHeatmapCalendar";
+import HabitTrendChart from "@/features/analytics/components/HabitTrendChart";
+import StatSummaryCards from "@/features/analytics/components/StatSummaryCards";
+import { FaLeaf } from "react-icons/fa";
+import { FailureInline } from "@/shared/components/Failure";
+
+function HabitsAnalyticsSection() {
+  const user_habits = useUserHabitDataStore((s) => s.user_habits);
+  const stats = useAnalyticsStore((s) => s.stats);
+  const loading = useAnalyticsStore((s) => s.loading);
+  const error = useAnalyticsStore((s) => s.error);
+  const selectedHabitId = useAnalyticsStore((s) => s.selectedHabitId);
+  const fetchStats = useAnalyticsStore((s) => s.fetchStats);
+  const [refreshOnMount] = useState(
+    () => useAnalyticsStore.getState().selectedHabitId !== null,
+  );
+
+  useEffect(() => {
+    if (refreshOnMount) void fetchStats();
+  }, [refreshOnMount, fetchStats]);
+
+  const selectedHabit = user_habits.find(
+    (h) => h.template_id === selectedHabitId
+  );
+
+  const hasData = stats && Object.keys(stats.data).length > 0;
+
+  if (user_habits.length === 0) {
+    return (
+      <div className="w-full rounded-2xl border border-ui-border bg-ui-surface-raised p-10 flex flex-col items-center justify-center text-center gap-3 shadow-2xs">
+        <div className="w-12 h-12 rounded-2xl bg-ui-surface border border-ui-border flex items-center justify-center">
+          <FaLeaf className="text-ui-accent text-xl" />
+        </div>
+        <h3 className="font-semibold text-sm text-ui-text">
+          No habits yet
+        </h3>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-5 w-full">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <HabitSelector />
+        <PeriodSelector />
+      </div>
+
+      {error && (
+        <FailureInline bordered error={error} onRetry={() => void fetchStats()} />
+      )}
+
+      {loading && (
+        <div className="flex flex-col gap-4 animate-pulse">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="h-24 rounded-2xl bg-ui-surface-raised border border-ui-border" />
+            <div className="h-24 rounded-2xl bg-ui-surface-raised border border-ui-border" />
+            <div className="h-24 rounded-2xl bg-ui-surface-raised border border-ui-border" />
+          </div>
+          <div className="h-56 rounded-2xl bg-ui-surface-raised border border-ui-border" />
+        </div>
+      )}
+
+      {!loading && stats && (
+        <div className="flex flex-col gap-5">
+          <StatSummaryCards stats={stats} />
+
+          <div className="flex flex-col gap-3 p-5 rounded-2xl border border-ui-border bg-ui-surface-raised shadow-2xs">
+            <h2 className="text-sm font-semibold text-ui-text">Activity</h2>
+            <HabitHeatmapCalendar
+              stats={stats}
+              unitAbbreviation={selectedHabit?.unit_abbreviation ?? undefined}
+            />
+          </div>
+
+          {hasData && (
+            <div className="flex flex-col gap-3 p-5 rounded-2xl border border-ui-border bg-ui-surface-raised shadow-2xs">
+              <h2 className="text-sm font-semibold text-ui-text">
+                Trend
+                {selectedHabit?.unit_abbreviation
+                  ? ` (${selectedHabit.unit_abbreviation})`
+                  : ""}
+              </h2>
+              <HabitTrendChart
+                data={stats.data}
+                unitAbbreviation={selectedHabit?.unit_abbreviation ?? undefined}
+              />
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default HabitsAnalyticsSection;

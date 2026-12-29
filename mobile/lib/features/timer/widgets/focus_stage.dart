@@ -1,0 +1,134 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:upfler_mobile/features/habits/models/user_habit.dart';
+import 'package:upfler_mobile/features/pets/providers/pets_provider.dart';
+import 'package:upfler_mobile/features/timer/models/focus_session.dart';
+import 'package:upfler_mobile/features/habits/providers/my_habits_provider.dart';
+import 'package:upfler_mobile/features/timer/providers/focus_timer_provider.dart';
+import 'package:upfler_mobile/features/timer/utils/focus_rules.dart';
+import 'package:upfler_mobile/features/timer/widgets/custom_duration_sheet.dart';
+import 'package:upfler_mobile/features/timer/widgets/focus_celebration_card.dart';
+import 'package:upfler_mobile/features/timer/timer_routes.dart';
+import 'package:upfler_mobile/features/timer/widgets/focus_companion.dart';
+import 'package:upfler_mobile/features/timer/widgets/focus_fullscreen_shell.dart';
+import 'package:upfler_mobile/features/timer/widgets/focus_mode_controls.dart';
+import 'package:upfler_mobile/features/timer/widgets/focus_pet.dart';
+import 'package:upfler_mobile/features/timer/widgets/habit_attach_control.dart';
+import 'package:upfler_mobile/features/timer/widgets/odometer_clock.dart';
+import 'package:upfler_mobile/shared/theme/ui.dart';
+import 'package:upfler_mobile/shared/widgets/ui_progress.dart';
+import 'package:upfler_mobile/shared/widgets/ui_tabs.dart';
+
+const _customTabIndex = 3;
+
+class FocusStage extends ConsumerWidget {
+  const FocusStage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ui = context.ui;
+    final timer = ref.watch(focusTimerProvider);
+    final notifier = ref.read(focusTimerProvider.notifier);
+    final habits = ref.watch(myHabitsProvider).value ?? const <UserHabit>[];
+    final pet = ref.watch(petsProvider.select((s) => s.primary));
+    final isBreak = timer.mode != FocusMode.focus;
+    final totalSeconds = timer.durationMinutes * 60;
+    final durationLocked = timer.isRunning || timer.sessionStartedAt != null;
+    final progress = timerProgress(timer);
+    final presetIndex = focusPresetMinutes.indexOf(timer.durationMinutes);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: UiSpace.s4,
+      children: [
+        FocusClockCard(
+          onExpand: () => context.push(focusModeLocation(FocusKind.timer)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            spacing: UiSpace.s6,
+            children: [
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: UiSpace.s5,
+                children: [
+                  OdometerClock(
+                    totalSeconds: timer.timeLeftSeconds,
+                    reserveHours: totalSeconds >= 3600,
+                  ),
+                  SizedBox(
+                    width: UiSpace.s48,
+                    child: UiProgressCapsule(
+                      value: progress,
+                      max: 1,
+                      size: UiProgressCapsuleSize.xs,
+                      color: isBreak ? ui.success : ui.accent,
+                    ),
+                  ),
+                ],
+              ),
+              if (!durationLocked)
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: ui.surface,
+                      borderRadius: UiRadius.brXl2,
+                      border: Border.all(color: ui.border),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(UiSpace.s1),
+                      child: UiTabs(
+                        variant: UiTabsVariant.pill,
+                        compact: true,
+                        tabs: [
+                          for (final minutes in focusPresetMinutes)
+                            UiTab(label: '${minutes}m'),
+                          UiTab(
+                            label: presetIndex < 0
+                                ? '${timer.durationMinutes}m'
+                                : 'Custom',
+                          ),
+                        ],
+                        selectedIndex: presetIndex < 0
+                            ? _customTabIndex
+                            : presetIndex,
+                        onChanged: (index) {
+                          if (index == _customTabIndex) {
+                            showCustomDurationSheet(
+                              context,
+                              initialMinutes: timer.durationMinutes,
+                              onSet: notifier.setCustomMinutes,
+                            );
+                          } else {
+                            notifier.setCustomMinutes(
+                              focusPresetMinutes[index],
+                            );
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              const TimerControls(),
+            ],
+          ),
+        ),
+        if (pet != null)
+          FocusCompanion(pet: pet, status: focusPetStatusForTimer(timer)),
+        HabitAttachControl(
+          habits: habits,
+          selectedHabitId: timer.selectedHabitId,
+          onSelect: notifier.selectHabit,
+        ),
+        if (timer.lastCelebration != null)
+          FocusCelebrationCard(
+            celebration: timer.lastCelebration!,
+            onDismiss: notifier.dismissCelebration,
+          ),
+      ],
+    );
+  }
+}

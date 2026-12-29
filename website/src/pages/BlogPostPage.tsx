@@ -1,0 +1,152 @@
+import { useMemo } from "react";
+import { useParams, Link, Navigate } from "react-router-dom";
+import LandingNavBar from "@/layout/MarketingLayout/LandingNavBar";
+import { BlogService } from "@/features/blogs/services/blogService";
+import { BlogSeoHelmet } from "@/features/blogs/components/seo/BlogSeoHelmet";
+import { BlogMarkdownRenderer } from "@/features/blogs/components/renderer/BlogMarkdownRenderer";
+import { BlogReadingProgress } from "@/features/blogs/components/navigation/BlogReadingProgress";
+import { BlogTableOfContents } from "@/features/blogs/components/navigation/BlogTableOfContents";
+import { BlogShareBar } from "@/features/blogs/components/navigation/BlogShareBar";
+import { BlogCtaBanner } from "@/features/blogs/components/banner/BlogCtaBanner";
+import { BlogRelatedPosts } from "@/features/blogs/components/card/BlogRelatedPosts";
+import { UserAvatar } from "@/features/avatar/components/UserAvatar";
+import { FiClock, FiCalendar, FiChevronLeft } from "react-icons/fi";
+import { FailureView } from "@/shared/components/Failure";
+
+export function BlogPostPage() {
+  const { slug } = useParams<{ slug: string }>();
+
+  const post = useMemo(() => {
+    if (!slug) return undefined;
+    return BlogService.getPostBySlug(slug);
+  }, [slug]);
+
+  const relatedPosts = useMemo(() => {
+    if (!slug) return [];
+    return BlogService.getRelatedPosts(slug, 3);
+  }, [slug]);
+
+  if (!slug) {
+    return <Navigate to="/blogs" replace />;
+  }
+
+  if (!post) {
+    return (
+      <div className="min-h-screen w-full flex flex-col justify-between bg-ui-base text-ui-text">
+        <LandingNavBar />
+        <div className="flex-1 flex flex-col pt-20">
+          <FailureView
+            variant="bare"
+            kind="notFound"
+            title="This article wandered off"
+            actions={[
+              { label: "All articles", to: "/blogs", primary: true },
+              { label: "Go home", to: "/" },
+            ]}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen w-full flex flex-col justify-between bg-ui-base text-ui-text transition-colors duration-200">
+      <BlogReadingProgress />
+
+      <BlogSeoHelmet post={post} />
+
+      <LandingNavBar />
+
+      <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-16">
+        <Link
+          to="/blogs"
+          className="inline-flex items-center gap-1 h-11 -ml-1 mb-3 text-xs text-ui-text-muted hover:text-ui-text transition-colors"
+        >
+          <FiChevronLeft size={14} />
+          Blog
+        </Link>
+
+        <header className="max-w-3xl mb-8">
+          <div className="flex flex-wrap items-center gap-2.5 mb-3.5">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-ui-surface-overlay text-ui-text border border-ui-border-subtle uppercase tracking-wider">
+              {post.category}
+            </span>
+            <div className="flex items-center gap-1.5 text-xs text-ui-text-muted">
+              <FiClock size={12} />
+              <span>{post.readingTimeMinutes} min read</span>
+            </div>
+            <span className="text-xs text-ui-text-faded">•</span>
+            <div className="flex items-center gap-1.5 text-xs text-ui-text-muted">
+              <FiCalendar size={12} />
+              <span>
+                {new Date(post.publishedAt).toLocaleDateString(undefined, {
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                })}
+              </span>
+            </div>
+          </div>
+
+          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-ui-text mb-3 leading-tight">
+            {post.title}
+          </h1>
+
+          <p className="text-base sm:text-lg text-ui-text-secondary leading-relaxed font-normal mb-6">
+            {post.subtitle}
+          </p>
+
+          <div className="flex items-center gap-3 pt-3.5 border-t border-ui-border-subtle">
+            <UserAvatar
+              src={post.author.avatarUrl}
+              name={post.author.name}
+              size={36}
+            />
+            <div>
+              <div className="text-xs sm:text-sm font-bold text-ui-text">{post.author.name}</div>
+              <div className="text-[11px] text-ui-text-muted">{post.author.role}</div>
+            </div>
+          </div>
+        </header>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-4 border-t border-ui-border-subtle items-start">
+          <article className="lg:col-span-8 min-w-0">
+            <BlogMarkdownRenderer content={post.content} />
+
+            <BlogShareBar title={post.title} />
+
+            <BlogCtaBanner />
+          </article>
+
+          <aside className="hidden lg:block lg:col-span-4 sticky top-24 self-start">
+            <BlogTableOfContents key={post.slug} />
+          </aside>
+        </div>
+
+        <BlogRelatedPosts posts={relatedPosts} />
+      </main>
+
+      <footer className="w-full py-5 text-center text-xs text-ui-text-muted border-t border-ui-border-subtle relative z-10 bg-ui-surface">
+        <div className="max-w-5xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+          <span>© {new Date().getFullYear()} UpFler.</span>
+          <div className="flex items-center gap-4">
+            <Link to="/" className="hover:text-ui-text transition-colors">
+              Home
+            </Link>
+            <Link to="/blogs" className="text-ui-text hover:underline">
+              Blogs
+            </Link>
+            <Link to="/login" className="hover:text-ui-text transition-colors">
+              Log In
+            </Link>
+            <Link to="/signup" className="hover:text-ui-text transition-colors">
+              Get Started
+            </Link>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+export default BlogPostPage;

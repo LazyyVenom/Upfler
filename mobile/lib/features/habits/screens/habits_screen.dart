@@ -1,0 +1,89 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:upfler_mobile/shared/widgets/ui_failure.dart';
+import 'package:upfler_mobile/features/habits/models/user_habit.dart';
+import 'package:upfler_mobile/features/habits/providers/my_habits_provider.dart';
+import 'package:upfler_mobile/features/habits/widgets/first_habit_list.dart';
+import 'package:upfler_mobile/features/habits/widgets/habit_item.dart';
+import 'package:upfler_mobile/features/habits/widgets/habit_template_create_sheet.dart';
+import 'package:upfler_mobile/features/habits/widgets/start_new_habit_row.dart';
+import 'package:upfler_mobile/features/near/widgets/near_link.dart';
+import 'package:upfler_mobile/shared/theme/ui.dart';
+import 'package:upfler_mobile/shared/layout/tab_paths.dart';
+import 'package:upfler_mobile/shared/widgets/ui_skeletons.dart';
+
+class HabitsScreen extends ConsumerStatefulWidget {
+  const HabitsScreen({super.key, this.openCreate = false});
+
+  final bool openCreate;
+
+  @override
+  ConsumerState<HabitsScreen> createState() => _HabitsScreenState();
+}
+
+class _HabitsScreenState extends ConsumerState<HabitsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.openCreate) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openCreate());
+    }
+  }
+
+  Future<void> _openCreate() async {
+    await showHabitTemplateCreateSheet(context);
+    if (!mounted) {
+      return;
+    }
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(todayTabPath('habits'));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final habits = ref.watch(myHabitsProvider);
+    final all = habits.value ?? const <UserHabit>[];
+
+    if (habits.hasValue && all.isEmpty && !habits.hasError) {
+      return const FirstHabitList();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildList(context, habits, all),
+        const SizedBox(height: UiSpace.s4),
+        const NearLink(),
+        const SizedBox(height: UiSpace.s6),
+        const StartNewHabitRow(),
+      ],
+    );
+  }
+
+  Widget _buildList(
+    BuildContext context,
+    AsyncValue<List<UserHabit>> habits,
+    List<UserHabit> all,
+  ) {
+    if (habits.hasError) {
+      return UiFailureInline(
+        error: habits.error,
+        onRetry: () => ref.invalidate(myHabitsProvider),
+      );
+    }
+    if (habits.isLoading && !habits.hasValue) {
+      return const UiSkeletonBlock(rows: 4, rowHeight: 72);
+    }
+    return Column(
+      spacing: UiSpace.s2,
+      children: [
+        for (final habit in all)
+          HabitItem(key: ValueKey(habit.templateId), habit: habit),
+      ],
+    );
+  }
+}

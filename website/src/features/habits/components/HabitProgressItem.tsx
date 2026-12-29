@@ -1,0 +1,93 @@
+import type { FC } from "react";
+import type { PublishingType } from "@/shared/types/publishing_types";
+import type { TargetTypeApi } from "@/core/api/types";
+import { StreakBadge, PublishingTypeBadge } from "@/shared/components/Badge";
+import { CardItem } from "@/shared/components/Card";
+import { ProgressCapsule } from "@/shared/components/Progress";
+import HabitIcon from "@/features/habits/components/HabitIcon";
+import { FaCheck } from "react-icons/fa";
+import { formatAmount } from "@/shared/utils/number";
+import { unitLabel } from "@/shared/utils/plural";
+
+interface HabitProgressItemProps {
+  href?: string;
+  name: string;
+  value: number;
+  target_value: number;
+  unit_abbreviation: string;
+  streak?: number | null;
+  publishing_type?: PublishingType | null;
+  target_type?: TargetTypeApi;
+}
+
+export const HabitProgressItem: FC<HabitProgressItemProps> = ({
+  href,
+  name,
+  value,
+  target_value,
+  unit_abbreviation,
+  streak,
+  publishing_type,
+  target_type,
+}) => {
+  const percent =
+    target_value > 0
+      ? Math.min(Math.round((value / target_value) * 100), 100)
+      : 0;
+  const isCompleted = percent >= 100;
+
+  return (
+    <CardItem
+      to={href}
+      mobileRow
+      variant={isCompleted ? "completed" : "default"}
+      className="flex flex-col gap-1.5"
+    >
+      <div className="flex items-center justify-between gap-2 min-w-0">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <HabitIcon
+            name={name}
+            size={12}
+            className="shrink-0 text-ui-text-muted group-hover:text-ui-accent transition-colors"
+          />
+          <span
+            className="text-xs font-semibold truncate transition-colors text-ui-text group-hover:text-ui-accent"
+            title={name}
+          >
+            {name}
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {streak !== undefined && streak !== null && streak > 0 && (
+            <StreakBadge streak={streak} size="xs" period={target_type} />
+          )}
+          {publishing_type && (
+            <PublishingTypeBadge publishing_type={publishing_type} />
+          )}
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2.5">
+        <div className="flex-1">
+          <ProgressCapsule value={value} max={target_value} size="xs" />
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0 text-[11px] font-medium tabular-nums leading-none">
+          <span className="text-ui-text-muted">
+            <span className="font-semibold text-ui-text text-xs">{formatAmount(value)}</span>
+            /{formatAmount(target_value)} {unitLabel(target_value, unit_abbreviation)}
+          </span>
+          {isCompleted && (
+            <FaCheck
+              size={9}
+              className="text-ui-accent shrink-0"
+              title="Completed today"
+            />
+          )}
+        </div>
+      </div>
+    </CardItem>
+  );
+};
+
+export default HabitProgressItem;
