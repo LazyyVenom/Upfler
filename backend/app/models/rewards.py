@@ -1,0 +1,55 @@
+import enum
+
+from sqlalchemy import (
+    Column,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    Uuid,
+    func,
+    text,
+)
+
+from app.db.database import Base
+
+
+class RewardSource(enum.StrEnum):
+    TASK_COMPLETE = "TASK_COMPLETE"
+    HABIT_COMPLETE = "HABIT_COMPLETE"
+    STREAK_DAY = "STREAK_DAY"
+    LEARNING_CREATE = "LEARNING_CREATE"
+    FOCUS_SESSION = "FOCUS_SESSION"
+    LEVEL_UP = "LEVEL_UP"
+
+
+class RewardEvent(Base):
+    __tablename__ = "reward_events"
+
+    id = Column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
+    user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    source_type = Column(String(32), nullable=False)
+    source_id = Column(Text, nullable=False)
+    xp = Column(Integer, nullable=False, default=0, server_default="0")
+    treats = Column(Integer, nullable=False, default=0, server_default="0")
+    pet_xp = Column(Integer, nullable=False, default=0, server_default="0")
+    pet_id = Column(ForeignKey("user_pets.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=text("now()"), nullable=False)
+    revoked_at = Column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "source_type", "source_id", name="reward_event_source_uc"),
+        Index("ix_reward_events_user_created", "user_id", "created_at"),
+        Index("ix_reward_events_pet_id", "pet_id"),
+    )
+
+
+class UserWallet(Base):
+    __tablename__ = "user_wallets"
+
+    user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    treats = Column(Integer, nullable=False, default=0, server_default="0")
+    updated_at = Column(DateTime(timezone=True), server_default=text("now()"), onupdate=func.now())

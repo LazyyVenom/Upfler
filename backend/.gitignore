@@ -1,0 +1,11 @@
+.env
+env/
+.DS_Store
+.venv/
+__pycache__/
+logs*
+*.log
+temp.*
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
