@@ -1,0 +1,247 @@
+import React, { useEffect, useState } from "react";
+import Modal from "@/shared/components/Modal/Modal";
+import { Button } from "@/shared/components/Button";
+import {
+  useCustomProgressStore,
+  COLOR_THEMES,
+  type ColorThemeKey,
+  type CustomProgressItem,
+} from "@/features/analytics/store/customProgressStore";
+import CustomUnitsPicker from "@/features/analytics/components/CustomUnitsPicker";
+import { VisibilityToggle } from "@/shared/components/Tabs";
+import { PublishingType } from "@/shared/types/publishing_types";
+import { FaCheck } from "react-icons/fa";
+
+interface CustomProgressModalProps {
+  onClose: () => void;
+  editItem?: CustomProgressItem | null;
+}
+
+const THEME_KEYS: ColorThemeKey[] = [
+  "emerald",
+  "amber",
+  "rose",
+  "indigo",
+  "cyan",
+];
+
+export const CustomProgressModal: React.FC<CustomProgressModalProps> = ({
+  onClose,
+  editItem,
+}) => {
+  const addItem = useCustomProgressStore((s) => s.addItem);
+  const updateItem = useCustomProgressStore((s) => s.updateItem);
+  const clearError = useCustomProgressStore((s) => s.clearError);
+
+  const [title, setTitle] = useState(editItem?.title || "");
+  const [targetValue, setTargetValue] = useState(
+    editItem ? String(editItem.targetValue) : "20"
+  );
+  const [currentValue, setCurrentValue] = useState(
+    editItem ? String(editItem.currentValue) : "0"
+  );
+  const [unit, setUnit] = useState(editItem?.unit || "Chapters");
+  const [unitPosition, setUnitPosition] = useState<"prefix" | "suffix">(
+    editItem?.unitPosition || "suffix"
+  );
+  const [step, setStep] = useState(editItem ? String(editItem.step) : "1");
+  const [colorTheme, setColorTheme] = useState<ColorThemeKey>(
+    editItem?.colorTheme || "emerald"
+  );
+  const [publishingType, setPublishingType] = useState<PublishingType>(
+    editItem?.publishingType ?? PublishingType.PRIVATE,
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    clearError();
+  }, [clearError]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanTitle = title.trim();
+    if (!cleanTitle) {
+      setError("Please enter a title (e.g. 'Book Chapters', 'Emergency Fund')");
+      return;
+    }
+
+    const numTarget = parseFloat(targetValue);
+    if (isNaN(numTarget) || numTarget <= 0) {
+      setError("Target value must be greater than 0");
+      return;
+    }
+
+    const numCurrent = parseFloat(currentValue) || 0;
+    const parsedStep = parseFloat(step);
+    const numStep = parsedStep > 0 ? parsedStep : 1;
+
+    setSubmitting(true);
+    let ok: boolean;
+    if (editItem) {
+      ok = await updateItem(editItem.id, {
+        title: cleanTitle,
+        targetValue: numTarget,
+        currentValue: Math.max(0, numCurrent),
+        unit: unit.trim(),
+        unitPosition,
+        step: numStep,
+        colorTheme,
+        publishingType,
+      });
+    } else {
+      ok = !!(await addItem({
+        title: cleanTitle,
+        targetValue: numTarget,
+        currentValue: Math.max(0, numCurrent),
+        unit: unit.trim(),
+        unitPosition,
+        step: numStep,
+        colorTheme,
+        publishingType,
+      }));
+    }
+    setSubmitting(false);
+
+    if (ok) onClose();
+    else setError(useCustomProgressStore.getState().error ?? "Failed to save tracker");
+  };
+
+  return (
+    <Modal
+      onClose={onClose}
+      title={editItem ? "Edit tracker" : "New tracker"}
+      description={editItem ? undefined : "Chapters, savings, courses: anything you count."}
+      className="max-w-md w-full"
+    >
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4 text-left">
+        {error && (
+          <div className="text-xs text-ui-danger bg-ui-danger/10 border border-ui-danger/30 rounded-xl px-3 py-2">
+            {error}
+          </div>
+        )}
+
+        <div className="flex flex-col gap-1">
+          <label className="text-xs font-semibold text-ui-text">
+            Name
+          </label>
+          <input
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="e.g. Read 12 books"
+            className="w-full px-3 py-2 text-sm rounded-xl border border-ui-border bg-ui-surface text-ui-text focus:outline-hidden focus:border-ui-accent transition-colors"
+            autoFocus
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="flex flex-col gap-1">
+            <label className="text-xs font-semibold text-ui-text">
+              Target
+            </label>
+            <input
+              type="number"
+              min="0.1"
+              step="any"
+              value={targetValue}
+              onChange={(e) => setTargetValue(e.target.value)}
+              placeholder="e.g. 24"
+              className="w-full px-3 py-2 text-sm rounded-xl border border-ui-border bg-ui-surface text-ui-text focus:outline-hidden focus:border-ui-accent transition-colors"
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs font-semibold text-ui-text">
+              Current
+            </label>
+            <input
+              type="number"
+              min="0"
+              step="any"
+              value={currentValue}
+              onChange={(e) => setCurrentValue(e.target.value)}
+              placeholder="e.g. 0"
+              className="w-full px-3 py-2 text-sm rounded-xl border border-ui-border bg-ui-surface text-ui-text focus:outline-hidden focus:border-ui-accent transition-colors"
+            />
+          </div>
+        </div>
+
+        <CustomUnitsPicker
+          selectedUnit={unit}
+          selectedPosition={unitPosition}
+          onSelectUnit={(newUnit, newPos) => {
+            setUnit(newUnit);
+            setUnitPosition(newPos);
+          }}
+        />
+
+        <div className="flex flex-col gap-1">
+          <label htmlFor="tracker-step" className="text-xs font-semibold text-ui-text">
+            + button adds
+          </label>
+          <input
+            id="tracker-step"
+            type="number"
+            min="0.1"
+            step="any"
+            value={step}
+            onChange={(e) => setStep(e.target.value)}
+            placeholder="e.g. 1 (or 5000 for savings)"
+            className="w-full px-3 py-2 text-sm rounded-xl border border-ui-border bg-ui-surface text-ui-text focus:outline-hidden focus:border-ui-accent transition-colors"
+          />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label className="text-xs font-semibold text-ui-text">
+            Color
+          </label>
+          <div className="grid grid-cols-5 gap-2">
+            {THEME_KEYS.map((key) => {
+              const def = COLOR_THEMES[key];
+              const isSelected = colorTheme === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setColorTheme(key)}
+                  className={`flex flex-col items-center gap-1.5 p-2 rounded-xl border transition-all cursor-pointer ${
+                    isSelected
+                      ? "border-ui-accent ring-2 ring-ui-accent/40 bg-ui-surface-raised shadow-xs"
+                      : "border-ui-border hover:border-ui-border-bold bg-ui-surface"
+                  }`}
+                  title={def.name}
+                >
+                  <div
+                    className="w-7 h-7 rounded-full flex items-center justify-center shadow-xs"
+                    style={{ backgroundColor: def.hex }}
+                  >
+                    {isSelected && <FaCheck size={11} className="text-ui-accent-contrast" />}
+                  </div>
+                  <span className="text-[10px] font-medium text-ui-text truncate w-full text-center">
+                    {key.charAt(0).toUpperCase() + key.slice(1)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-ui-text">Visibility</span>
+          <VisibilityToggle value={publishingType} onChange={setPublishingType} />
+        </div>
+
+        <div className="flex items-center justify-end gap-2 pt-3 border-t border-ui-border mt-1">
+          <Button type="button" variant="outline" size="sm" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" size="sm" disabled={submitting}>
+            Save
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+};
+
+export default CustomProgressModal;
