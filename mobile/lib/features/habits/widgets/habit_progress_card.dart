@@ -1,0 +1,101 @@
+import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:upfler_mobile/core/analytics/analytics_events.dart';
+import 'package:upfler_mobile/features/habits/models/habit_enums.dart';
+import 'package:upfler_mobile/features/habits/models/user_habit.dart';
+import 'package:upfler_mobile/features/habits/utils/habit_format.dart';
+import 'package:upfler_mobile/features/habits/widgets/habit_log_sheet.dart';
+import 'package:upfler_mobile/shared/theme/ui.dart';
+import 'package:upfler_mobile/shared/utils/number_format.dart';
+import 'package:upfler_mobile/shared/widgets/ui_button.dart';
+import 'package:upfler_mobile/shared/widgets/ui_card.dart';
+import 'package:upfler_mobile/shared/widgets/ui_progress.dart';
+import 'package:upfler_mobile/shared/widgets/ui_streak_badge.dart';
+
+class HabitProgressCard extends StatelessWidget {
+  const HabitProgressCard({super.key, required this.habit});
+
+  final UserHabit habit;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final periodLabel = switch (habit.targetType) {
+      TargetType.daily => 'Today',
+      TargetType.weekly => 'This week',
+      TargetType.monthly => 'This month',
+    };
+    final unit = unitFor(habit.targetValue, habit.unitAbbreviation);
+    final reached = habit.value >= habit.targetValue;
+    return UiCard(
+      size: UiCardSize.md,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: UiSpace.s3,
+        children: [
+          Row(
+            spacing: UiSpace.s2,
+            children: [
+              FaIcon(
+                FontAwesomeIcons.calendarCheck,
+                size: UiIconSize.md,
+                color: ui.accent,
+              ),
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    style: context.text(
+                      UiTextSize.xs,
+                      weight: UiWeight.medium,
+                      color: ui.textMuted,
+                    ),
+                    children: [
+                      TextSpan(text: '$periodLabel: '),
+                      TextSpan(
+                        text: formatAmount(habit.value),
+                        style: context.text(
+                          UiTextSize.sm,
+                          weight: UiWeight.bold,
+                          color: ui.text,
+                        ),
+                      ),
+                      TextSpan(
+                        text: ' / ${formatAmount(habit.targetValue)} $unit',
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (reached)
+                FaIcon(
+                  FontAwesomeIcons.check,
+                  size: UiIconSize.sm,
+                  color: ui.accent,
+                ),
+              if (habit.streak > 0)
+                UiStreakBadge(
+                  streak: habit.streak,
+                  size: UiStreakBadgeSize.xs,
+                  period: streakPeriodFor(habit.targetType),
+                ),
+            ],
+          ),
+          UiProgressCapsule(
+            value: habit.value,
+            max: habit.targetValue,
+            size: UiProgressCapsuleSize.sm,
+          ),
+          UiButton(
+            label: 'Log',
+            fullWidth: true,
+            onPressed: () => showHabitLogSheet(
+              context,
+              habit,
+              source: HabitLogSource.detail,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
