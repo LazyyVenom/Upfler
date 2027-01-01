@@ -36,14 +36,16 @@ class PostCommentsSection extends ConsumerWidget {
         variant: UiEmptyStateVariant.compact,
       );
     } else {
+      final roots = state.roots;
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (var i = 0; i < state.items.length; i++) ...[
+          for (var i = 0; i < roots.length; i++) ...[
             if (i > 0) const UiDivider(),
             CommentRow(
-              key: ValueKey(state.items[i].id),
-              comment: state.items[i],
+              key: ValueKey(roots[i].id),
+              comment: roots[i],
+              replies: state.repliesTo(roots[i].id),
             ),
           ],
           if (state.hasMore)

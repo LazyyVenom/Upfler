@@ -5,6 +5,7 @@ import '../../../support/fake_responder_adapter.dart';
 Map<String, dynamic> commentJson({
   String id = 'comment-1',
   String postId = 'post-1',
+  String? parentId,
   String username = 'ben',
   String name = 'Ben Ito',
   String content = 'Great work!',
@@ -14,6 +15,7 @@ Map<String, dynamic> commentJson({
   return {
     'id': id,
     'post_id': postId,
+    'parent_id': parentId,
     'content': content,
     'mentions': mentions,
     'created_at': '2026-10-14T10:00:00Z',
@@ -47,6 +49,8 @@ class PagedCommentServer {
       final created = commentJson(
         id: 'new-${++_created}',
         username: 'demo',
+        parentId:
+            (options.data as Map<String, dynamic>)['parent_id'] as String?,
         content: (options.data as Map<String, dynamic>)['content'] as String,
         canDelete: true,
       );

@@ -17,13 +17,15 @@ import 'package:upfler_mobile/shared/utils/clock.dart';
 import 'package:upfler_mobile/shared/utils/relative_time.dart';
 import 'package:upfler_mobile/shared/widgets/ui_button.dart';
 import 'package:upfler_mobile/shared/widgets/ui_confirm_dialog.dart';
+import 'package:upfler_mobile/shared/widgets/ui_pressable.dart';
 import 'package:upfler_mobile/shared/widgets/ui_text.dart';
 import 'package:upfler_mobile/shared/widgets/ui_toast.dart';
 
 class CommentRow extends ConsumerWidget {
-  const CommentRow({super.key, required this.comment});
+  const CommentRow({super.key, required this.comment, this.replies = const []});
 
   final PostComment comment;
+  final List<PostComment> replies;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -31,10 +33,17 @@ class CommentRow extends ConsumerWidget {
     final author = comment.author;
     final me = ref.watch(currentUsernameProvider);
     final authorPath = tabPath(context, 'users/${author.username}');
+    final notifier = ref.read(postCommentsProvider(comment.postId).notifier);
+    final open = ref.watch(
+      postCommentsProvider(comment.postId)
+          .select((s) => s.openThreads.contains(comment.id)),
+    );
     void openAuthor() => context.push(authorPath);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: UiSpace.s3),
+    final row = Padding(
+      padding: EdgeInsets.symmetric(
+        vertical: comment.parentId == null ? UiSpace.s2_5 : UiSpace.s1,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: UiSpace.s3,
@@ -43,7 +52,7 @@ class CommentRow extends ConsumerWidget {
             src: author.avatarUrl,
             name: author.name,
             username: author.username,
-            size: AvatarSize.sm,
+            size: comment.parentId == null ? AvatarSize.sm : AvatarSize.xs,
             onTap: openAuthor,
           ),
           Expanded(
@@ -84,6 +93,29 @@ class CommentRow extends ConsumerWidget {
                     mentions: comment.mentions,
                   ),
                 ),
+                Wrap(
+                  spacing: UiSpace.s4,
+                  children: [
+                    if (me != null)
+                      _CommentLink(
+                        label: 'Reply',
+                        semanticLabel: 'Reply to ${author.name}',
+                        onTap: () => notifier.replyTo(comment),
+                      ),
+                    if (replies.isNotEmpty)
+                      _CommentLink(
+                        label: open
+                            ? 'Hide replies'
+                            : replies.length == 1
+                            ? 'View 1 reply'
+                            : 'View ${replies.length} replies',
+                        icon: open
+                            ? FontAwesomeIcons.chevronUp
+                            : FontAwesomeIcons.chevronDown,
+                        onTap: () => notifier.toggleThread(comment.id),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -108,12 +140,32 @@ class CommentRow extends ConsumerWidget {
         ],
       ),
     );
+    if (!open || replies.isEmpty) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        row,
+        Padding(
+          padding: const EdgeInsets.only(
+            left: AvatarSize.sm + UiSpace.s3,
+            bottom: UiSpace.s2,
+          ),
+          child: Column(
+            children: [
+              for (final reply in replies)
+                CommentRow(key: ValueKey(reply.id), comment: reply),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
     final confirmed = await showUiConfirm(
       context,
       title: 'Delete this comment?',
+      message: replies.isEmpty ? null : 'Its replies will be deleted too.',
       confirmLabel: 'Delete',
       destructive: true,
     );
@@ -126,5 +178,49 @@ class CommentRow extends ConsumerWidget {
       if (isCancelled(error)) return;
       toast.push(text: apiErrorMessage(error, 'Could not delete comment'));
     }
+  }
+}
+
+class _CommentLink extends StatelessWidget {
+  const _CommentLink({
+    required this.label,
+    required this.onTap,
+    this.semanticLabel,
+    this.icon,
+  });
+
+  final String label;
+  final String? semanticLabel;
+  final FaIconData? icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    return Semantics(
+      button: true,
+      label: semanticLabel ?? label,
+      excludeSemantics: true,
+      child: UiPressable(
+        onTap: onTap,
+        builder: (context, pressed) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: UiSpace.s1_5),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: UiSpace.s1_5,
+            children: [
+              if (icon case final icon?)
+                FaIcon(icon, size: UiIconSize.micro, color: ui.textMuted),
+              UiText(
+                label,
+                size: UiTextSize.xs,
+                weight: UiWeight.semibold,
+                color: pressed ? ui.text : ui.textMuted,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

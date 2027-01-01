@@ -393,6 +393,55 @@ void main() {
       expect(find.text('Load more', skipOffstage: false), findsNothing);
     });
 
+    testWidgets('replies are folded, and a reply opens its thread', (
+      tester,
+    ) async {
+      useTallSurface(tester);
+      final adapter = _adapter(
+        comments: [
+          commentJson(id: 'a', content: 'Root'),
+          commentJson(id: 'a1', parentId: 'a', content: 'First reply'),
+        ],
+      );
+      await pumpSocialApp(
+        tester,
+        adapter: adapter,
+        location: '/p/post-1',
+        routes: socialRoutes,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('First reply'), findsNothing);
+
+      await tester.tap(find.text('View 1 reply'));
+      await tester.pumpAndSettle();
+      expect(find.text('First reply'), findsOneWidget);
+
+      await tester.tap(find.text('Reply').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Replying to Ben Ito'), findsOneWidget);
+      final field = find.descendant(
+        of: find.byKey(const ValueKey('comment-input')),
+        matching: find.byType(TextField),
+      );
+      expect(tester.widget<TextField>(field).controller!.text, '@ben ');
+      expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+
+      await tester.tap(find.bySemanticsLabel('Cancel reply'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+      expect(find.text('Replying to Ben Ito'), findsNothing);
+
+      await tester.tap(find.text('Reply').first);
+      await tester.pumpAndSettle();
+      await tester.enterText(field, 'Thanks');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('comment-send')));
+      await tester.pumpAndSettle();
+      final sent = adapter.requests.lastWhere((r) => r.method == 'POST');
+      expect(sent.json, {'content': 'Thanks', 'parent_id': 'a'});
+      expect(find.text('Replying to Ben Ito'), findsNothing);
+    });
+
     testWidgets('the send button uses an up arrow', (tester) async {
       await pumpSocialApp(
         tester,

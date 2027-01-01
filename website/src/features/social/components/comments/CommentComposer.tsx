@@ -1,30 +1,46 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { FiArrowUp } from "react-icons/fi";
+import { FiArrowUp, FiX } from "react-icons/fi";
 import { MentionTextarea } from "@/shared/components/MentionTextarea";
 import { track } from "@/lib/analytics";
-import { COMMENT_INPUT_ID, COMMENT_MAX_LENGTH } from "../../types/comment";
+import { COMMENT_INPUT_ID, COMMENT_MAX_LENGTH, type PostComment } from "../../types/comment";
 
 const FIELD =
   "flex-1 min-w-0 min-h-11 lg:min-h-10 max-h-40 px-4 py-2.5 lg:py-2 text-[15px] lg:text-sm leading-relaxed rounded-3xl border border-ui-border bg-ui-surface-inset text-ui-text placeholder:text-ui-text-faded focus:outline-hidden focus:border-ui-accent transition-colors resize-none field-sizing-content";
 
 interface CommentComposerProps {
   isLoggedIn: boolean;
-  onSubmit: (content: string) => Promise<boolean>;
+  content: string;
+  onContentChange: (content: string) => void;
+  replyTo: PostComment | null;
+  onCancelReply: () => void;
+  onSubmit: (content: string) => Promise<void>;
 }
 
-export function CommentComposer({ isLoggedIn, onSubmit }: CommentComposerProps) {
+export function CommentComposer({
+  isLoggedIn,
+  content,
+  onContentChange,
+  replyTo,
+  onCancelReply,
+  onSubmit,
+}: CommentComposerProps) {
   const location = useLocation();
-  const [content, setContent] = useState("");
   const [sending, setSending] = useState(false);
   const canSend = content.trim().length > 0 && !sending;
+
+  useEffect(() => {
+    if (!replyTo) return;
+    const input = document.getElementById(COMMENT_INPUT_ID);
+    input?.focus({ preventScroll: true });
+    input?.scrollIntoView({ block: "nearest" });
+  }, [replyTo]);
 
   const submit = async () => {
     if (!canSend) return;
     setSending(true);
-    const sent = await onSubmit(content.trim());
+    await onSubmit(content.trim());
     setSending(false);
-    if (sent) setContent("");
   };
 
   return (
@@ -35,6 +51,21 @@ export function CommentComposer({ isLoggedIn, onSubmit }: CommentComposerProps) 
           : "bottom-0 pb-[calc(0.625rem+env(safe-area-inset-bottom))]"
       }`}
     >
+      {replyTo && (
+        <div className="flex items-center justify-between gap-2 pb-1.5 pl-4 text-xs text-ui-text-muted">
+          <span className="truncate">
+            Replying to <span className="font-semibold text-ui-text">{replyTo.author.name}</span>
+          </span>
+          <button
+            type="button"
+            onClick={onCancelReply}
+            aria-label="Cancel reply"
+            className="size-8 lg:size-6 shrink-0 flex items-center justify-center rounded-full hover:text-ui-text hover:bg-ui-hover transition-colors cursor-pointer"
+          >
+            <FiX size={14} />
+          </button>
+        </div>
+      )}
       {isLoggedIn ? (
         <form
           onSubmit={(e) => {
@@ -47,12 +78,15 @@ export function CommentComposer({ isLoggedIn, onSubmit }: CommentComposerProps) 
             id={COMMENT_INPUT_ID}
             rows={1}
             value={content}
-            onChange={setContent}
+            onChange={onContentChange}
             onSubmit={() => void submit()}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && replyTo) onCancelReply();
+            }}
             onMentionInserted={() => track("mention_inserted", { surface: "comment" })}
             maxLength={COMMENT_MAX_LENGTH}
-            placeholder="Add a comment"
-            aria-label="Add a comment"
+            placeholder={replyTo ? "Add a reply" : "Add a comment"}
+            aria-label={replyTo ? "Add a reply" : "Add a comment"}
             className={FIELD}
           />
           <button

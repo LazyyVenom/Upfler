@@ -26,9 +26,16 @@ export async function listComments(
 export async function createComment(
   postId: string,
   content: string,
+  parentId: string | null = null,
 ): Promise<PostComment> {
-  const res = await api.post<PostComment>(commentsUrl(postId), { content });
-  track("comment_created", { has_mention: res.data.mentions.length > 0 });
+  const res = await api.post<PostComment>(commentsUrl(postId), {
+    content,
+    parent_id: parentId,
+  });
+  track("comment_created", {
+    has_mention: res.data.mentions.length > 0,
+    is_reply: parentId !== null,
+  });
   return res.data;
 }
 

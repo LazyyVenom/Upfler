@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$PostComment {
 
- String get id;@JsonKey(name: 'post_id') String get postId; String get content; List<String> get mentions;@JsonKey(name: 'created_at') DateTime get createdAt; PostAuthor get author;@JsonKey(name: 'can_delete') bool get canDelete;
+ String get id;@JsonKey(name: 'post_id') String get postId;@JsonKey(name: 'parent_id') String? get parentId; String get content; List<String> get mentions;@JsonKey(name: 'created_at') DateTime get createdAt; PostAuthor get author;@JsonKey(name: 'can_delete') bool get canDelete;
 /// Create a copy of PostComment
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +30,20 @@ $PostCommentCopyWith<PostComment> get copyWith => _$PostCommentCopyWithImpl<Post
 @override
 bool operator ==(Object other) {
   final _this = this as PostComment;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PostComment&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.postId, _this.postId) || other.postId == _this.postId)&&(identical(other.content, _this.content) || other.content == _this.content)&&const DeepCollectionEquality().equals(other.mentions, _this.mentions)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.author, _this.author) || other.author == _this.author)&&(identical(other.canDelete, _this.canDelete) || other.canDelete == _this.canDelete));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PostComment&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.postId, _this.postId) || other.postId == _this.postId)&&(identical(other.parentId, _this.parentId) || other.parentId == _this.parentId)&&(identical(other.content, _this.content) || other.content == _this.content)&&const DeepCollectionEquality().equals(other.mentions, _this.mentions)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.author, _this.author) || other.author == _this.author)&&(identical(other.canDelete, _this.canDelete) || other.canDelete == _this.canDelete));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as PostComment;
-  return Object.hash(runtimeType,_this.id,_this.postId,_this.content,const DeepCollectionEquality().hash(_this.mentions),_this.createdAt,_this.author,_this.canDelete);
+  return Object.hash(runtimeType,_this.id,_this.postId,_this.parentId,_this.content,const DeepCollectionEquality().hash(_this.mentions),_this.createdAt,_this.author,_this.canDelete);
 }
 
 @override
 String toString() {
   final _this = this as PostComment;
-  return 'PostComment(id: ${_this.id}, postId: ${_this.postId}, content: ${_this.content}, mentions: ${_this.mentions}, createdAt: ${_this.createdAt}, author: ${_this.author}, canDelete: ${_this.canDelete})';
+  return 'PostComment(id: ${_this.id}, postId: ${_this.postId}, parentId: ${_this.parentId}, content: ${_this.content}, mentions: ${_this.mentions}, createdAt: ${_this.createdAt}, author: ${_this.author}, canDelete: ${_this.canDelete})';
 }
 
 
@@ -54,7 +54,7 @@ abstract mixin class $PostCommentCopyWith<$Res>  {
   factory $PostCommentCopyWith(PostComment value, $Res Function(PostComment) _then) = _$PostCommentCopyWithImpl;
 @useResult
 $Res call({
- String id,@JsonKey(name: 'post_id') String postId, String content, List<String> mentions,@JsonKey(name: 'created_at') DateTime createdAt, PostAuthor author,@JsonKey(name: 'can_delete') bool canDelete
+ String id,@JsonKey(name: 'post_id') String postId,@JsonKey(name: 'parent_id') String? parentId, String content, List<String> mentions,@JsonKey(name: 'created_at') DateTime createdAt, PostAuthor author,@JsonKey(name: 'can_delete') bool canDelete
 });
 
 
@@ -71,11 +71,12 @@ class _$PostCommentCopyWithImpl<$Res>
 
 /// Create a copy of PostComment
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? postId = null,Object? content = null,Object? mentions = null,Object? createdAt = null,Object? author = null,Object? canDelete = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? postId = null,Object? parentId = freezed,Object? content = null,Object? mentions = null,Object? createdAt = null,Object? author = null,Object? canDelete = null,}) {
   return _then(PostComment(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,postId: null == postId ? _self.postId : postId // ignore: cast_nullable_to_non_nullable
-as String,content: null == content ? _self.content : content // ignore: cast_nullable_to_non_nullable
+as String,parentId: freezed == parentId ? _self.parentId : parentId // ignore: cast_nullable_to_non_nullable
+as String?,content: null == content ? _self.content : content // ignore: cast_nullable_to_non_nullable
 as String,mentions: null == mentions ? _self.mentions : mentions // ignore: cast_nullable_to_non_nullable
 as List<String>,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,author: null == author ? _self.author : author // ignore: cast_nullable_to_non_nullable
@@ -174,10 +175,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'post_id')  String postId,  String content,  List<String> mentions, @JsonKey(name: 'created_at')  DateTime createdAt,  PostAuthor author, @JsonKey(name: 'can_delete')  bool canDelete)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'post_id')  String postId, @JsonKey(name: 'parent_id')  String? parentId,  String content,  List<String> mentions, @JsonKey(name: 'created_at')  DateTime createdAt,  PostAuthor author, @JsonKey(name: 'can_delete')  bool canDelete)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PostComment() when $default != null:
-return $default(_that.id,_that.postId,_that.content,_that.mentions,_that.createdAt,_that.author,_that.canDelete);case _:
+return $default(_that.id,_that.postId,_that.parentId,_that.content,_that.mentions,_that.createdAt,_that.author,_that.canDelete);case _:
   return orElse();
 
 }
@@ -195,10 +196,10 @@ return $default(_that.id,_that.postId,_that.content,_that.mentions,_that.created
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'post_id')  String postId,  String content,  List<String> mentions, @JsonKey(name: 'created_at')  DateTime createdAt,  PostAuthor author, @JsonKey(name: 'can_delete')  bool canDelete)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'post_id')  String postId, @JsonKey(name: 'parent_id')  String? parentId,  String content,  List<String> mentions, @JsonKey(name: 'created_at')  DateTime createdAt,  PostAuthor author, @JsonKey(name: 'can_delete')  bool canDelete)  $default,) {final _that = this;
 switch (_that) {
 case _PostComment():
-return $default(_that.id,_that.postId,_that.content,_that.mentions,_that.createdAt,_that.author,_that.canDelete);case _:
+return $default(_that.id,_that.postId,_that.parentId,_that.content,_that.mentions,_that.createdAt,_that.author,_that.canDelete);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -215,10 +216,10 @@ return $default(_that.id,_that.postId,_that.content,_that.mentions,_that.created
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id, @JsonKey(name: 'post_id')  String postId,  String content,  List<String> mentions, @JsonKey(name: 'created_at')  DateTime createdAt,  PostAuthor author, @JsonKey(name: 'can_delete')  bool canDelete)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id, @JsonKey(name: 'post_id')  String postId, @JsonKey(name: 'parent_id')  String? parentId,  String content,  List<String> mentions, @JsonKey(name: 'created_at')  DateTime createdAt,  PostAuthor author, @JsonKey(name: 'can_delete')  bool canDelete)?  $default,) {final _that = this;
 switch (_that) {
 case _PostComment() when $default != null:
-return $default(_that.id,_that.postId,_that.content,_that.mentions,_that.createdAt,_that.author,_that.canDelete);case _:
+return $default(_that.id,_that.postId,_that.parentId,_that.content,_that.mentions,_that.createdAt,_that.author,_that.canDelete);case _:
   return null;
 
 }
@@ -230,11 +231,12 @@ return $default(_that.id,_that.postId,_that.content,_that.mentions,_that.created
 @JsonSerializable()
 
 class _PostComment implements PostComment {
-  const _PostComment({required this.id, @JsonKey(name: 'post_id') required this.postId, required this.content,  List<String> mentions = const [], @JsonKey(name: 'created_at') required this.createdAt, required this.author, @JsonKey(name: 'can_delete') this.canDelete = false}): _mentions = mentions;
+  const _PostComment({required this.id, @JsonKey(name: 'post_id') required this.postId, @JsonKey(name: 'parent_id') this.parentId, required this.content,  List<String> mentions = const [], @JsonKey(name: 'created_at') required this.createdAt, required this.author, @JsonKey(name: 'can_delete') this.canDelete = false}): _mentions = mentions;
   factory _PostComment.fromJson(Map<String, dynamic> json) => _$PostCommentFromJson(json);
 
 @override final  String id;
 @override@JsonKey(name: 'post_id') final  String postId;
+@override@JsonKey(name: 'parent_id') final  String? parentId;
 @override final  String content;
  final  List<String> _mentions;
 @override@JsonKey() List<String> get mentions {
@@ -260,18 +262,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PostComment&&(identical(other.id, id) || other.id == id)&&(identical(other.postId, postId) || other.postId == postId)&&(identical(other.content, content) || other.content == content)&&const DeepCollectionEquality().equals(other.mentions, _mentions)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.author, author) || other.author == author)&&(identical(other.canDelete, canDelete) || other.canDelete == canDelete));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PostComment&&(identical(other.id, id) || other.id == id)&&(identical(other.postId, postId) || other.postId == postId)&&(identical(other.parentId, parentId) || other.parentId == parentId)&&(identical(other.content, content) || other.content == content)&&const DeepCollectionEquality().equals(other.mentions, _mentions)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.author, author) || other.author == author)&&(identical(other.canDelete, canDelete) || other.canDelete == canDelete));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,postId,content,const DeepCollectionEquality().hash(_mentions),createdAt,author,canDelete);
+    return Object.hash(runtimeType,id,postId,parentId,content,const DeepCollectionEquality().hash(_mentions),createdAt,author,canDelete);
 }
 
 @override
 String toString() {
-    return 'PostComment(id: $id, postId: $postId, content: $content, mentions: $mentions, createdAt: $createdAt, author: $author, canDelete: $canDelete)';
+    return 'PostComment(id: $id, postId: $postId, parentId: $parentId, content: $content, mentions: $mentions, createdAt: $createdAt, author: $author, canDelete: $canDelete)';
 }
 
 
@@ -282,7 +284,7 @@ abstract mixin class _$PostCommentCopyWith<$Res> implements $PostCommentCopyWith
   factory _$PostCommentCopyWith(_PostComment value, $Res Function(_PostComment) _then) = __$PostCommentCopyWithImpl;
 @override @useResult
 $Res call({
- String id,@JsonKey(name: 'post_id') String postId, String content, List<String> mentions,@JsonKey(name: 'created_at') DateTime createdAt, PostAuthor author,@JsonKey(name: 'can_delete') bool canDelete
+ String id,@JsonKey(name: 'post_id') String postId,@JsonKey(name: 'parent_id') String? parentId, String content, List<String> mentions,@JsonKey(name: 'created_at') DateTime createdAt, PostAuthor author,@JsonKey(name: 'can_delete') bool canDelete
 });
 
 
@@ -299,11 +301,12 @@ class __$PostCommentCopyWithImpl<$Res>
 
 /// Create a copy of PostComment
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? postId = null,Object? content = null,Object? mentions = null,Object? createdAt = null,Object? author = null,Object? canDelete = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? postId = null,Object? parentId = freezed,Object? content = null,Object? mentions = null,Object? createdAt = null,Object? author = null,Object? canDelete = null,}) {
   return _then(_PostComment(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,postId: null == postId ? _self.postId : postId // ignore: cast_nullable_to_non_nullable
-as String,content: null == content ? _self.content : content // ignore: cast_nullable_to_non_nullable
+as String,parentId: freezed == parentId ? _self.parentId : parentId // ignore: cast_nullable_to_non_nullable
+as String?,content: null == content ? _self.content : content // ignore: cast_nullable_to_non_nullable
 as String,mentions: null == mentions ? _self._mentions : mentions // ignore: cast_nullable_to_non_nullable
 as List<String>,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,author: null == author ? _self.author : author // ignore: cast_nullable_to_non_nullable

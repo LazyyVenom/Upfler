@@ -13,6 +13,8 @@ class PostCommentsState {
     this.loading = false,
     this.loadingMore = false,
     this.error,
+    this.replyTo,
+    this.openThreads = const {},
   });
 
   final List<PostComment> items;
@@ -22,8 +24,23 @@ class PostCommentsState {
   final bool loading;
   final bool loadingMore;
   final Object? error;
+  final PostComment? replyTo;
+  final Set<String> openThreads;
 
   bool get hasMore => loaded && !exhausted && items.length < total;
+
+  List<PostComment> get roots {
+    final ids = {for (final c in items) c.id};
+    return [
+      for (final c in items)
+        if (!ids.contains(c.parentId)) c,
+    ];
+  }
+
+  List<PostComment> repliesTo(String commentId) => [
+    for (final c in items)
+      if (c.parentId == commentId) c,
+  ];
 
   PostCommentsState copyWith({
     List<PostComment>? items,
@@ -33,6 +50,8 @@ class PostCommentsState {
     bool? loading,
     bool? loadingMore,
     Object? error = _unset,
+    Object? replyTo = _unset,
+    Set<String>? openThreads,
   }) {
     return PostCommentsState(
       items: items ?? this.items,
@@ -42,6 +61,10 @@ class PostCommentsState {
       loading: loading ?? this.loading,
       loadingMore: loadingMore ?? this.loadingMore,
       error: identical(error, _unset) ? this.error : error,
+      replyTo: identical(replyTo, _unset)
+          ? this.replyTo
+          : replyTo as PostComment?,
+      openThreads: openThreads ?? this.openThreads,
     );
   }
 }

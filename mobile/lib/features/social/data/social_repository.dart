@@ -99,10 +99,14 @@ class SocialRepository {
     return CommentPage.fromJson(res.data!);
   }
 
-  Future<PostComment> createComment(String postId, String content) async {
+  Future<PostComment> createComment(
+    String postId,
+    String content, {
+    String? parentId,
+  }) async {
     final res = await _dio.post<Map<String, dynamic>>(
       '${Endpoints.socialPosts}/${pathSegment(postId)}/comments',
-      data: {'content': content},
+      data: {'content': content, 'parent_id': ?parentId},
     );
     return PostComment.fromJson(res.data!);
   }

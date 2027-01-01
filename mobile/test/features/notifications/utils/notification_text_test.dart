@@ -53,6 +53,19 @@ void main() {
       );
     });
 
+    test('a reply says so', () {
+      expect(
+        notificationText(
+          _item(
+            type: NotificationType.comment,
+            actor: _ravi,
+            payload: {'snippet': 'Same', 'reply': true},
+          ),
+        ),
+        'Ravi K replied: Same',
+      );
+    });
+
     test('describes comments and mentions with the snippet', () {
       expect(
         notificationText(

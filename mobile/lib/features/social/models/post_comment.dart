@@ -9,6 +9,7 @@ abstract class PostComment with _$PostComment {
   const factory PostComment({
     required String id,
     @JsonKey(name: 'post_id') required String postId,
+    @JsonKey(name: 'parent_id') String? parentId,
     required String content,
     @Default([]) List<String> mentions,
     @JsonKey(name: 'created_at') required DateTime createdAt,

@@ -13,6 +13,7 @@ from app.models.users import User
 from app.schemas.social.comments import CommentCreate, CommentListResponse, CommentResponse
 from app.services.comment_visibility import listed_comment_clause
 from app.services.mentions import (
+    can_view_post,
     notify_mentions,
     resolve_mentions,
     shown_mentions,
@@ -42,6 +43,7 @@ def _build_responses(
         CommentResponse(
             id=comment.id,
             post_id=comment.post_id,
+            parent_id=comment.parent_id,
             content=comment.content,
             mentions=shown_mentions(comment.mentions, handles),
             created_at=comment.created_at,
@@ -71,34 +73,74 @@ def list_comments(
     return CommentListResponse(items=_build_responses(db, post, comments, viewer_id), total=total)
 
 
+def _reply_target(
+    db: Session, post: Post, comment_id: UUID | None, viewer_id: UUID
+) -> PostComment | None:
+    if comment_id is None:
+        return None
+    target = (
+        db.query(PostComment)
+        .filter(
+            PostComment.id == comment_id,
+            PostComment.post_id == post.id,
+            listed_comment_clause(viewer_id),
+        )
+        .with_for_update(read=True, key_share=True, of=PostComment)
+        .first()
+    )
+    if target is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Comment not found")
+    return target
+
+
 def create_comment(
     db: Session, post_id: UUID, current_user: User, data: CommentCreate
 ) -> CommentResponse:
     post = _visible_post_or_404(db, post_id, current_user.id)
+    target = _reply_target(db, post, data.parent_id, current_user.id)
     mentioned = resolve_mentions(db, extract_mentions(data.content))
     comment = PostComment(
         post_id=post.id,
         user_id=current_user.id,
+        parent_id=(target.parent_id or target.id) if target else None,
         content=data.content,
         mentions=[user.username for user in mentioned],
     )
     db.add(comment)
     db.flush()
-    notify(
-        db,
-        post.user_id,
-        NotificationType.COMMENT,
-        actor_id=current_user.id,
-        entity_id=post.id,
-        payload={
-            "post_id": str(post.id),
-            "comment_id": str(comment.id),
-            "snippet": snippet(data.content),
-        },
-        refresh=True,
-    )
+    payload = {
+        "post_id": str(post.id),
+        "comment_id": str(comment.id),
+        "snippet": snippet(data.content),
+    }
+    replied_to = target.user_id if target else None
+    if replied_to and can_view_post(db, post.id, replied_to):
+        notify(
+            db,
+            replied_to,
+            NotificationType.COMMENT,
+            actor_id=current_user.id,
+            entity_id=comment.id,
+            payload={**payload, "reply": True},
+        )
+    if replied_to != post.user_id:
+        notify(
+            db,
+            post.user_id,
+            NotificationType.COMMENT,
+            actor_id=current_user.id,
+            entity_id=post.id,
+            payload=payload,
+            refresh=True,
+        )
     notify_mentions(
-        db, post=post, actor=current_user, users=mentioned, comment_id=comment.id, text=data.content
+        db,
+        post=post,
+        actor=current_user,
+        users=mentioned,
+        comment_id=comment.id,
+        text=data.content,
+        already_notified=replied_to,
     )
     db.commit()
     db.refresh(comment)
@@ -124,7 +166,11 @@ def delete_comment(db: Session, comment_id: UUID, current_user: User) -> None:
 
 
 def remove_comment(db: Session, comment: PostComment, post_owner_id: UUID) -> None:
+    for reply in db.query(PostComment).filter(PostComment.parent_id == comment.id).all():
+        remove_comment(db, reply, post_owner_id)
+    db.flush()
     retract_for_everyone(db, NotificationType.MENTION, comment.id)
+    retract_for_everyone(db, NotificationType.COMMENT, comment.id)
     retract_pointing_at(
         db,
         post_owner_id,

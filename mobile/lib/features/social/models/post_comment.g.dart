@@ -9,6 +9,7 @@ part of 'post_comment.dart';
 _PostComment _$PostCommentFromJson(Map<String, dynamic> json) => _PostComment(
   id: json['id'] as String,
   postId: json['post_id'] as String,
+  parentId: json['parent_id'] as String?,
   content: json['content'] as String,
   mentions:
       (json['mentions'] as List<dynamic>?)?.map((e) => e as String).toList() ??
@@ -22,6 +23,7 @@ Map<String, dynamic> _$PostCommentToJson(_PostComment instance) =>
     <String, dynamic>{
       'id': instance.id,
       'post_id': instance.postId,
+      'parent_id': instance.parentId,
       'content': instance.content,
       'mentions': instance.mentions,
       'created_at': instance.createdAt.toIso8601String(),

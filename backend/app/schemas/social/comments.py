@@ -13,11 +13,13 @@ class CommentCreate(BaseModel):
     content: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=COMMENT_MAX_LENGTH)
     ]
+    parent_id: UUID | None = None
 
 
 class CommentResponse(BaseModel):
     id: UUID
     post_id: UUID
+    parent_id: UUID | None = None
     content: str
     mentions: list[str] = []
     created_at: datetime

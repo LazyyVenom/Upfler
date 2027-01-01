@@ -88,9 +88,16 @@ def _private_template_ids(db: Session, user_id) -> list:
 
 def _purge_user(db: Session, user: User) -> None:
     post_ids = select(Post.id).where(Post.user_id == user.id).scalar_subquery()
+    own_comment_ids = select(PostComment.id).where(PostComment.user_id == user.id).scalar_subquery()
     comment_ids = (
         select(PostComment.id)
-        .where(or_(PostComment.user_id == user.id, PostComment.post_id.in_(post_ids)))
+        .where(
+            or_(
+                PostComment.user_id == user.id,
+                PostComment.post_id.in_(post_ids),
+                PostComment.parent_id.in_(own_comment_ids),
+            )
+        )
         .scalar_subquery()
     )
     db.query(Report).filter(
