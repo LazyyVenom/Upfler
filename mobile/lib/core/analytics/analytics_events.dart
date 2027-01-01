@@ -50,6 +50,7 @@ abstract final class AnalyticsProps {
   static const httpMethod = 'http_method';
   static const path = 'path';
   static const status = 'status';
+  static const isReply = 'is_reply';
   static const mentionCount = 'mention_count';
 }
 

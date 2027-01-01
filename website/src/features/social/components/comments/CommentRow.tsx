@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { FaTrash } from "react-icons/fa";
 import { UserAvatar } from "@/features/avatar/components/UserAvatar";
@@ -11,12 +11,25 @@ import { MentionText } from "../MentionText";
 
 interface CommentRowProps {
   comment: PostComment;
+  hasReplies?: boolean;
   isOwn: boolean;
   isLoggedIn: boolean;
   onDelete: (comment: PostComment) => Promise<boolean>;
+  onReply: (comment: PostComment) => void;
+  threadToggle?: ReactNode;
+  children?: ReactNode;
 }
 
-export function CommentRow({ comment, isOwn, isLoggedIn, onDelete }: CommentRowProps) {
+export function CommentRow({
+  comment,
+  hasReplies = false,
+  isOwn,
+  isLoggedIn,
+  onDelete,
+  onReply,
+  threadToggle,
+  children,
+}: CommentRowProps) {
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const { author } = comment;
@@ -40,13 +53,13 @@ export function CommentRow({ comment, isOwn, isLoggedIn, onDelete }: CommentRowP
   };
 
   return (
-    <li id={commentAnchor(comment.id)} className="flex gap-3 py-3 scroll-mt-20">
+    <li id={commentAnchor(comment.id)} className={`flex gap-3 scroll-mt-20 ${comment.parent_id ? "py-1.5" : "py-3"}`}>
       <Link to={profilePath} className="shrink-0 pt-0.5">
         <UserAvatar
           src={author.avatar_url}
           name={author.name}
           username={author.username}
-          size={32}
+          size={comment.parent_id ? 24 : 32}
         />
       </Link>
       <div className="flex flex-col gap-0.5 min-w-0 flex-1">
@@ -91,10 +104,25 @@ export function CommentRow({ comment, isOwn, isLoggedIn, onDelete }: CommentRowP
           mentions={comment.mentions}
           className="text-[15px] lg:text-sm text-ui-text leading-relaxed"
         />
+        <div className="flex items-center gap-4">
+          {isLoggedIn && (
+            <button
+              type="button"
+              onClick={() => onReply(comment)}
+              aria-label={`Reply to ${author.name}`}
+              className="py-1 text-xs font-semibold text-ui-text-muted hover:text-ui-text transition-colors cursor-pointer"
+            >
+              Reply
+            </button>
+          )}
+          {threadToggle}
+        </div>
+        {children}
       </div>
       {confirming && (
         <ConfirmDialog
           title="Delete this comment?"
+          description={hasReplies ? "Its replies will be deleted too." : undefined}
           confirmLabel="Delete"
           busy={deleting}
           onConfirm={() => void handleDelete()}

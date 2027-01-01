@@ -11,6 +11,9 @@ vi.mock("../../services/commentsApi", () => ({
 }));
 
 import { useAuthStore } from "@/features/auth/store/authStore";
+import { useUserDataStore } from "@/features/profile/store/userDataStore";
+import { createComment, deleteComment, listComments } from "../../services/commentsApi";
+import type { PostComment } from "../../types/comment";
 import { CommentsSection } from "./CommentsSection";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -32,10 +35,25 @@ afterEach(() => {
   useAuthStore.setState({ accessToken: null });
 });
 
-const render = (state?: unknown) =>
+const comment = (id: string, parent_id: string | null = null): PostComment => ({
+  id,
+  post_id: "1",
+  parent_id,
+  content: `text ${id}`,
+  mentions: [],
+  created_at: "2027-01-01T10:00:00Z",
+  author: { username: "asha", name: "Asha", avatar_url: null, level: 1, tier_name: "Scout" },
+  can_delete: true,
+});
+
+const button = (text: string) =>
+  [...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === text);
+const click = (element: HTMLElement | undefined) => act(async () => element!.click());
+
+const render = (state?: unknown, hash = "#comments") =>
   act(async () => {
     root.render(
-      <MemoryRouter initialEntries={[{ pathname: "/p/1", hash: "#comments", state }]}>
+      <MemoryRouter initialEntries={[{ pathname: "/p/1", hash, state }]}>
         <CommentsSection postId="1" />
       </MemoryRouter>,
     );
@@ -50,5 +68,66 @@ describe("CommentsSection", () => {
   it("does not take focus when only viewing comments", async () => {
     await render();
     expect(document.activeElement).toBe(document.body);
+  });
+
+  describe("replies", () => {
+    beforeEach(() => {
+      useUserDataStore.setState({ username: "demo" });
+      vi.mocked(listComments).mockResolvedValue({
+        items: [comment("a"), comment("b"), comment("a1", "a"), comment("a2", "a")],
+        total: 4,
+      });
+    });
+    afterEach(() => {
+      useUserDataStore.setState({ username: "" });
+      vi.mocked(listComments).mockResolvedValue({ items: [], total: 0 });
+    });
+
+    it("stay folded until opened", async () => {
+      await render();
+      expect(container.textContent).not.toContain("text a1");
+      await click(button("View 2 replies"));
+      expect(container.textContent).toContain("text a1");
+      await click(button("Hide replies"));
+      expect(container.textContent).not.toContain("text a1");
+    });
+
+    it("open when a notification links to one", async () => {
+      await render(undefined, "#comment-a2");
+      expect(container.textContent).toContain("text a2");
+    });
+
+    it("send to the chosen comment and show right away", async () => {
+      vi.mocked(createComment).mockResolvedValue(comment("b1", "b"));
+      await render();
+      await click(document.querySelector<HTMLElement>("#comment-b button[aria-label^=Reply]")!);
+      const input = document.activeElement as HTMLTextAreaElement;
+      expect(input.id).toBe("comment-input");
+      expect(container.textContent).toContain("Replying to Asha");
+
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
+          input,
+          "me too",
+        );
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await click(document.querySelector<HTMLElement>('[aria-label="Post comment"]')!);
+      expect(createComment).toHaveBeenCalledWith("1", "me too", "b");
+      expect(container.textContent).toContain("text b1");
+      expect(container.textContent).not.toContain("Replying to");
+    });
+
+    it("are removed with their comment", async () => {
+      vi.mocked(deleteComment).mockResolvedValue(undefined);
+      await render();
+      await click(
+        document.querySelector<HTMLElement>('#comment-a button[aria-haspopup="menu"]')!,
+      );
+      await click(button("Delete comment"));
+      expect(document.body.textContent).toContain("Its replies will be deleted too.");
+      await click(button("Delete"));
+      expect(container.querySelector("h2")?.textContent).toBe("Comments1");
+    });
   });
 });

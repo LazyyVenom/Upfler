@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Button } from "@/shared/components/Button";
 import { SkeletonList } from "@/shared/components/PageSkeleton/Skeleton";
@@ -26,8 +26,12 @@ import {
   commentAnchor,
   type PostComment,
 } from "../../types/comment";
-import { CommentRow } from "./CommentRow";
+import { CommentThread } from "./CommentThread";
 import { CommentComposer } from "./CommentComposer";
+
+function withThread(open: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  return open.has(id) ? open : new Set(open).add(id);
+}
 
 function mergeComments(prev: PostComment[], next: PostComment[]): PostComment[] {
   const seen = new Set(prev.map((c) => c.id));
@@ -48,6 +52,9 @@ export function CommentsSection({ postId }: { postId: string }) {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [openThreads, setOpenThreads] = useState<ReadonlySet<string>>(new Set());
+  const [content, setContent] = useState("");
+  const [replyTo, setReplyTo] = useState<PostComment | null>(null);
   const [failure, setFailure] = useState<FailureKind | null>(null);
 
   const load = useCallback(
@@ -87,8 +94,18 @@ export function CommentsSection({ postId }: { postId: string }) {
     if (composing) document.getElementById(COMMENT_INPUT_ID)?.focus({ preventScroll: true });
   }, [composing, location.key]);
 
+  const linkedThread = items.find(
+    (c) => location.hash === `#${commentAnchor(c.id)}`,
+  )?.parent_id;
+
   useEffect(() => {
-    if (loading || !location.hash) return;
+    if (linkedThread) setOpenThreads((open) => withThread(open, linkedThread));
+  }, [linkedThread, location.key]);
+
+  const linkedThreadOpen = !linkedThread || openThreads.has(linkedThread);
+
+  useEffect(() => {
+    if (loading || !linkedThreadOpen || !location.hash) return;
     const anchor = decodeURIComponent(location.hash.slice(1));
     if (anchor === COMMENTS_ANCHOR) {
       sectionRef.current?.scrollIntoView({ block: "start" });
@@ -101,11 +118,21 @@ export function CommentsSection({ postId }: { postId: string }) {
     } else if (anchor.startsWith(COMMENT_ANCHOR_PREFIX)) {
       sectionRef.current?.scrollIntoView({ block: "start" });
     }
-  }, [loading, composing, location.hash, location.key]);
+  }, [loading, linkedThreadOpen, composing, location.hash, location.key]);
 
-  const handleCreate = async (content: string): Promise<boolean> => {
+  const changeReply = (target: PostComment | null) => {
+    const prefill = (c: PostComment | null) => (c?.parent_id ? `@${c.author.username} ` : "");
+    if (!content.trim() || content === prefill(replyTo)) setContent(prefill(target));
+    setReplyTo(target);
+  };
+
+  const handleCreate = async (text: string): Promise<void> => {
     try {
-      const created = await createComment(postId, content);
+      const created = await createComment(postId, text, replyTo?.id);
+      const threadId = created.parent_id;
+      if (threadId) setOpenThreads((open) => withThread(open, threadId));
+      setReplyTo(null);
+      setContent("");
       setItems((prev) => mergeComments(prev, [created]));
       setTotal((n) => n + 1);
       adjustCommentsCount(postId, 1);
@@ -114,19 +141,22 @@ export function CommentsSection({ postId }: { postId: string }) {
           .getElementById(commentAnchor(created.id))
           ?.scrollIntoView({ block: "nearest" }),
       );
-      return true;
     } catch (err) {
       useToastStore.getState().push({ text: getApiError(err, "Could not post comment") });
-      return false;
     }
   };
 
   const handleDelete = async (comment: PostComment): Promise<boolean> => {
     try {
       await deleteComment(comment.id);
-      setItems((prev) => prev.filter((c) => c.id !== comment.id));
-      setTotal((n) => Math.max(0, n - 1));
-      adjustCommentsCount(postId, -1);
+      const kept = itemsRef.current.filter(
+        (c) => c.id !== comment.id && c.parent_id !== comment.id,
+      );
+      const removed = itemsRef.current.length - kept.length;
+      setItems(kept);
+      setTotal((n) => Math.max(0, n - removed));
+      adjustCommentsCount(postId, -removed);
+      setReplyTo((target) => (kept.some((c) => c.id === target?.id) ? target : null));
       return true;
     } catch (err) {
       useToastStore.getState().push({ text: getApiError(err, "Could not delete comment") });
@@ -135,6 +165,24 @@ export function CommentsSection({ postId }: { postId: string }) {
   };
 
   const me = myUsername?.toLowerCase();
+  const { roots, repliesOf } = useMemo(() => {
+    const ids = new Set(items.map((c) => c.id));
+    const replies = new Map<string, PostComment[]>();
+    const top = items.filter((c) => {
+      if (!c.parent_id || !ids.has(c.parent_id)) return true;
+      replies.set(c.parent_id, [...(replies.get(c.parent_id) ?? []), c]);
+      return false;
+    });
+    return { roots: top, repliesOf: replies };
+  }, [items]);
+
+  const toggleThread = (id: string) =>
+    setOpenThreads((open) => {
+      const next = new Set(open);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+
   const hasMore = items.length < total;
   const nextPage = Math.floor(items.length / COMMENTS_PAGE_SIZE) + 1;
 
@@ -161,13 +209,17 @@ export function CommentsSection({ postId }: { postId: string }) {
         <p className="py-3 text-sm lg:text-xs text-ui-text-muted">No comments yet</p>
       ) : (
         <ul className="flex flex-col divide-y divide-ui-border-subtle">
-          {items.map((comment) => (
-            <CommentRow
+          {roots.map((comment) => (
+            <CommentThread
               key={comment.id}
               comment={comment}
+              replies={repliesOf.get(comment.id) ?? []}
+              open={openThreads.has(comment.id)}
+              myUsername={me}
               isLoggedIn={isLoggedIn && Boolean(me)}
-              isOwn={Boolean(me) && comment.author.username.toLowerCase() === me}
+              onToggle={() => toggleThread(comment.id)}
               onDelete={handleDelete}
+              onReply={changeReply}
             />
           ))}
         </ul>
@@ -188,7 +240,14 @@ export function CommentsSection({ postId }: { postId: string }) {
         </Button>
       )}
 
-      <CommentComposer isLoggedIn={isLoggedIn} onSubmit={handleCreate} />
+      <CommentComposer
+        isLoggedIn={isLoggedIn}
+        content={content}
+        onContentChange={setContent}
+        replyTo={replyTo}
+        onCancelReply={() => changeReply(null)}
+        onSubmit={handleCreate}
+      />
     </section>
   );
 }

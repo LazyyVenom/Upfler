@@ -11,6 +11,9 @@ class PostComment(Base):
     id = Column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
     post_id = Column(ForeignKey("posts.id", ondelete="CASCADE"), nullable=False)
     user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    parent_id = Column(
+        ForeignKey("post_comments.id", ondelete="CASCADE"), nullable=True, index=True
+    )
     content = Column(Text, nullable=False)
     mentions = Column(ARRAY(Text), nullable=False, server_default="{}", default=list)
     created_at = Column(DateTime(timezone=True), server_default=text("now()"), nullable=False)

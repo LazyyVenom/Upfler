@@ -12,24 +12,35 @@ from app.services.post_visibility import reportable_post_clause, visible_post_cl
 from app.services.visibility import active_user_clause
 
 
-def _unblocked_thread_clause():
+def _unblocked_thread_clause(comment=PostComment):
     commenter = aliased(User)
     post = aliased(Post)
     return and_(
-        PostComment.hidden_at.is_(None),
-        exists().where(commenter.id == PostComment.user_id, active_user_clause(commenter)),
+        comment.hidden_at.is_(None),
+        exists().where(commenter.id == comment.user_id, active_user_clause(commenter)),
         ~exists().where(
-            post.id == PostComment.post_id,
+            post.id == comment.post_id,
             or_(
-                and_(Block.blocker_id == post.user_id, Block.blocked_id == PostComment.user_id),
-                and_(Block.blocker_id == PostComment.user_id, Block.blocked_id == post.user_id),
+                and_(Block.blocker_id == post.user_id, Block.blocked_id == comment.user_id),
+                and_(Block.blocker_id == comment.user_id, Block.blocked_id == post.user_id),
             ),
         ),
     )
 
 
+def _listed_clause(viewer_id: UUID | None, comment=PostComment):
+    return and_(_unblocked_thread_clause(comment), not_blocked_clause(viewer_id, comment.user_id))
+
+
 def listed_comment_clause(viewer_id: UUID | None):
-    return and_(_unblocked_thread_clause(), not_blocked_clause(viewer_id, PostComment.user_id))
+    parent = aliased(PostComment)
+    return and_(
+        _listed_clause(viewer_id),
+        or_(
+            PostComment.parent_id.is_(None),
+            exists().where(parent.id == PostComment.parent_id, _listed_clause(viewer_id, parent)),
+        ),
+    )
 
 
 def reportable_comment_clause(reporter_id: UUID):

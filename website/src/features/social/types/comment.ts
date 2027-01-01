@@ -9,6 +9,7 @@ export interface CommentAuthor {
 export interface PostComment {
   id: string;
   post_id: string;
+  parent_id: string | null;
   content: string;
   mentions: string[];
   created_at: string;

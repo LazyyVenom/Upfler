@@ -31,10 +31,21 @@ def follow(client, headers, username):
     assert client.put(f"/users/me/following/{username}", headers=headers).status_code == 200
 
 
-def comment(client, headers, post_id, content="nice"):
+def comment(client, headers, post_id, content="nice", parent_id=None):
     return client.post(
-        f"/social/posts/{post_id}/comments", json={"content": content}, headers=headers
+        f"/social/posts/{post_id}/comments",
+        json={"content": content, "parent_id": parent_id},
+        headers=headers,
     )
+
+
+def comment_alerts(client, headers):
+    items = client.get("/notifications?size=100", headers=headers).json()["items"]
+    return [
+        (item["type"], item["payload"]["snippet"], bool(item["payload"].get("reply")))
+        for item in items
+        if item["type"] in ("COMMENT", "MENTION")
+    ]
 
 
 def listed(client, post_id, headers=None):
@@ -254,3 +265,79 @@ def test_post_author_block_hides_comments_for_everyone(client):
         assert count_on_detail(client, post_id, headers) == 1
     feed = client.get("/social/feed?size=100", headers=third).json()["items"]
     assert next(item for item in feed if item["id"] == post_id)["comments_count"] == 1
+
+
+def test_replies_stay_one_level_deep_and_count_as_comments(client):
+    _, owner = register(client)
+    _, other = register(client)
+    post_id = make_post(client, owner)
+    root = comment(client, owner, post_id, "root").json()
+    first = comment(client, other, post_id, "first", root["id"]).json()
+    nested = comment(client, owner, post_id, "nested", first["id"]).json()
+
+    assert root["parent_id"] is None
+    assert first["parent_id"] == nested["parent_id"] == root["id"]
+    data = listed(client, post_id)
+    assert [item["parent_id"] for item in data["items"]] == [None, root["id"], root["id"]]
+    assert data["total"] == count_on_detail(client, post_id) == 3
+
+
+def test_reply_needs_a_comment_on_the_same_post(client):
+    _, owner = register(client)
+    post_id = make_post(client, owner)
+    elsewhere = comment(client, owner, make_post(client, owner)).json()["id"]
+    assert comment(client, owner, post_id, "x", elsewhere).status_code == 404
+    assert comment(client, owner, post_id, "x", str(uuid.uuid4())).status_code == 404
+
+
+def test_reply_alerts_the_person_replied_to_once(client):
+    _, owner = register(client)
+    asha_name, asha = register(client)
+    _, ben = register(client)
+    post_id = make_post(client, owner)
+    root = comment(client, owner, post_id, "root").json()["id"]
+    first = comment(client, asha, post_id, "first", root).json()["id"]
+    assert comment_alerts(client, owner) == [("COMMENT", "first", True)]
+
+    text = f"@{asha_name} same here"
+    second = comment(client, ben, post_id, text, first).json()["id"]
+    assert comment_alerts(client, asha) == [("COMMENT", text, True)]
+    assert comment_alerts(client, owner)[0] == ("COMMENT", text, False)
+
+    assert client.delete(f"/social/comments/{second}", headers=ben).status_code == 204
+    assert comment_alerts(client, asha) == []
+
+
+def test_deleting_a_comment_removes_its_replies(client):
+    _, owner = register(client)
+    _, other = register(client)
+    post_id = make_post(client, owner)
+    root = comment(client, other, post_id, "root").json()["id"]
+    comment(client, owner, post_id, "reply", root)
+    comment(client, owner, post_id, "stays")
+    assert client.delete(f"/social/comments/{root}", headers=other).status_code == 204
+    assert [item["content"] for item in listed(client, post_id)["items"]] == ["stays"]
+    assert count_on_detail(client, post_id) == 1
+    assert comment_alerts(client, other) == []
+
+
+def test_replies_go_away_with_a_hidden_or_blocked_parent(client, db):
+    from app.models.comments import PostComment
+
+    _, owner = register(client)
+    asha_name, asha = register(client)
+    _, viewer = register(client)
+    post_id = make_post(client, owner)
+    root = comment(client, asha, post_id, "root").json()["id"]
+    comment(client, owner, post_id, "reply", root)
+    assert client.post(f"/users/{asha_name}/block", headers=viewer).status_code == 204
+    assert listed(client, post_id, viewer) == {"items": [], "total": 0}
+    assert count_on_detail(client, post_id, viewer) == 0
+    assert comment(client, viewer, post_id, "x", root).status_code == 404
+    assert listed(client, post_id)["total"] == 2
+
+    db.query(PostComment).filter(PostComment.id == root).update(
+        {PostComment.hidden_at: PostComment.created_at}
+    )
+    db.commit()
+    assert listed(client, post_id)["total"] == 0

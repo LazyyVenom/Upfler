@@ -54,7 +54,7 @@ export interface AnalyticsEvents {
   user_followed: { source: FollowSource };
   user_unfollowed: { source: FollowSource };
   reaction_added: { type: string };
-  comment_created: { has_mention: boolean };
+  comment_created: { has_mention: boolean; is_reply: boolean };
   mention_inserted: { surface: MentionSurface };
   pet_adopted: { species_id: string };
   avatar_saved: Record<string, never>;

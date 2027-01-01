@@ -48,6 +48,10 @@ def resolve_mentions(db: Session, handles: list[str]) -> list[User]:
     return [found[handle] for handle in handles if handle in found]
 
 
+def can_view_post(db: Session, post_id: UUID, user_id: UUID) -> bool:
+    return db.query(exists().where(Post.id == post_id, visible_post_clause(user_id))).scalar()
+
+
 def notify_mentions(
     db: Session,
     *,
@@ -56,14 +60,14 @@ def notify_mentions(
     users: list[User],
     comment_id: UUID | None,
     text: str,
+    already_notified: UUID | None = None,
 ) -> None:
     for user in users:
-        if user.id == actor.id or (comment_id is not None and user.id == post.user_id):
+        if user.id in (actor.id, already_notified) or (
+            comment_id is not None and user.id == post.user_id
+        ):
             continue
-        can_view = db.query(
-            exists().where(Post.id == post.id, visible_post_clause(user.id))
-        ).scalar()
-        if not can_view:
+        if not can_view_post(db, post.id, user.id):
             continue
         notify(
             db,

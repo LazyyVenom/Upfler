@@ -35,7 +35,7 @@ function notificationText(n: NotificationResponse): string {
     case "REACTION":
       return `${name} reacted to your post`;
     case "COMMENT":
-      return withSnippet(`${name} commented`, n);
+      return withSnippet(`${name} ${n.payload?.reply ? "replied" : "commented"}`, n);
     case "MENTION":
       return withSnippet(`${name} mentioned you`, n);
     case "LEVEL_UP":

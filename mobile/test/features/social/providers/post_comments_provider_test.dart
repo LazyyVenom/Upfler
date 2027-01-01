@@ -173,4 +173,31 @@ void main() {
     expect(state.items.map((c) => c.id), ['c1', 'c2']);
     expect(state.total, 2);
   });
+
+  test('a reply joins its thread and goes away with its comment', () async {
+    final server = PagedCommentServer([
+      commentJson(id: 'a'),
+      commentJson(id: 'b'),
+      commentJson(id: 'a1', parentId: 'a'),
+    ]);
+    final container = _container(server.adapter);
+    final notifier = await _loaded(container);
+    PostCommentsState read() => container.read(postCommentsProvider('post-1'));
+    expect(read().roots.map((c) => c.id), ['a', 'b']);
+
+    notifier.replyTo(read().items.first);
+    await notifier.add('Same');
+    expect(server.adapter.requests.last.json, {
+      'content': 'Same',
+      'parent_id': 'a',
+    });
+    expect(read().repliesTo('a').map((c) => c.id), ['a1', 'new-1']);
+    expect(read().openThreads, {'a'});
+    expect(read().replyTo, isNull);
+    expect(read().total, 4);
+
+    await notifier.remove('a');
+    expect(read().items.map((c) => c.id), ['b']);
+    expect(read().total, 1);
+  });
 }

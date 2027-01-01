@@ -56,6 +56,8 @@ class PostCommentsNotifier extends Notifier<PostCommentsState> {
         total: page.total,
         loaded: true,
         exhausted: page.items.length < commentsPageSize,
+        replyTo: state.replyTo,
+        openThreads: state.openThreads,
       );
       _syncCount();
     } catch (error) {
@@ -111,54 +113,73 @@ class PostCommentsNotifier extends Notifier<PostCommentsState> {
     }
   }
 
+  void replyTo(PostComment? comment) =>
+      state = state.copyWith(replyTo: comment);
+
+  void toggleThread(String commentId) {
+    final open = {...state.openThreads};
+    if (!open.remove(commentId)) open.add(commentId);
+    state = state.copyWith(openThreads: open);
+  }
+
   Future<void> add(String content) async {
+    final target = state.replyTo;
     final user = ref.read(currentUsernameProvider);
-    final created = await _social.createComment(postId, content.trim());
+    final created = await _social.createComment(
+      postId,
+      content.trim(),
+      parentId: target?.id,
+    );
     ref.track(AnalyticsEvents.commentCreated, {
       AnalyticsProps.mentionCount: created.mentions.length,
+      AnalyticsProps.isReply: target != null,
     });
     if (!ref.isCurrentUser(user)) return;
     _localIds.add(created.id);
     state = state.copyWith(
       items: [...state.items, created],
       total: state.total + 1,
+      replyTo: null,
+      openThreads: {...state.openThreads, ?created.parentId},
     );
     _syncCount();
   }
 
   Future<void> remove(String commentId) async {
-    final index = state.items.indexWhere((c) => c.id == commentId);
-    if (index == -1) return;
-    final target = state.items[index];
+    final before = state.items;
+    final kept = [
+      for (final c in before)
+        if (c.id != commentId && c.parentId != commentId) c,
+    ];
+    final removed = before.length - kept.length;
+    if (removed == 0) return;
     final user = ref.read(currentUsernameProvider);
-    _drop((c) => c.id == commentId);
+    final keptIds = {for (final c in kept) c.id};
+    state = state.copyWith(
+      items: kept,
+      total: state.total > removed ? state.total - removed : 0,
+      replyTo: keptIds.contains(state.replyTo?.id) ? state.replyTo : null,
+    );
+    _syncCount();
     try {
       await _social.deleteComment(commentId);
       _localIds.remove(commentId);
     } catch (_) {
       if (ref.isCurrentUser(user) &&
           !state.items.any((c) => c.id == commentId)) {
-        final items = [...state.items]
-          ..insert(index.clamp(0, state.items.length), target);
-        state = state.copyWith(items: items, total: state.total + 1);
+        final beforeIds = {for (final c in before) c.id};
+        state = state.copyWith(
+          items: [
+            ...before,
+            for (final c in state.items)
+              if (!beforeIds.contains(c.id)) c,
+          ],
+          total: state.total + removed,
+        );
         _syncCount();
       }
       rethrow;
     }
-  }
-
-  void _drop(bool Function(PostComment comment) test) {
-    final kept = [
-      for (final c in state.items)
-        if (!test(c)) c,
-    ];
-    final removed = state.items.length - kept.length;
-    if (removed == 0) return;
-    state = state.copyWith(
-      items: kept,
-      total: state.total > removed ? state.total - removed : 0,
-    );
-    _syncCount();
   }
 
   void _syncCount() {
