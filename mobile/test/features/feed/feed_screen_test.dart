@@ -42,6 +42,16 @@ Map<String, dynamic> _person(String username, String name) => {
   'xp_points': 0,
 };
 
+Map<String, dynamic> _suggested(String id, String name, String? reason) => {
+  'id': id,
+  'category_name': 'Mind',
+  'name': name,
+  'habit_type': 'POSITIVE',
+  'unit_name': 'Times',
+  'unit_abbreviation': null,
+  'reason': reason,
+};
+
 class _Backend {
   _Backend({
     List<Map<String, dynamic>>? habits,
@@ -100,6 +110,14 @@ class _Backend {
             total: feedTotal,
             page: 2,
           ),
+        );
+      case '/habits/templates/suggested':
+        return (
+          200,
+          [
+            _suggested('run', 'Morning Run', 'You like Health'),
+            _suggested('pen', 'Journal', null),
+          ],
         );
       case '/users/suggested':
         return (200, pageJson([_person('grace', 'Grace Hopper')]));
@@ -262,7 +280,32 @@ void main() {
     expect(find.text('Done'), findsNothing);
   });
 
-  testWidgets('feed is posts only with no suggestions card', (tester) async {
+  testWidgets('habit suggestions sit after the third post', (tester) async {
+    final backend = _Backend(
+      habits: [_habit('med', 'Meditate')],
+      feedItems: _posts(5),
+    );
+    await _pump(tester, backend);
+
+    final title = tester.getTopLeft(find.text('Try something new')).dy;
+    expect(title, greaterThan(tester.getTopLeft(find.text('Post 2')).dy));
+    expect(title, lessThan(tester.getTopLeft(find.text('Post 3')).dy));
+    expect(find.text('You like Health'), findsOneWidget);
+    expect(find.text('Mind'), findsOneWidget);
+
+    await tester.tap(find.text('Morning Run'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add'), findsOneWidget);
+  });
+
+  testWidgets('without habits only the first habit list shows', (tester) async {
+    await _pump(tester, _Backend(feedItems: _posts(5)));
+
+    expect(find.text('Pick your first habit'), findsOneWidget);
+    expect(find.text('Try something new'), findsNothing);
+  });
+
+  testWidgets('feed does not suggest people', (tester) async {
     await _pump(tester, _Backend(feedItems: _posts(5)));
 
     expect(find.text('Post 4'), findsOneWidget);

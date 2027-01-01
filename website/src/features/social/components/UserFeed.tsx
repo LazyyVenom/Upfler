@@ -1,16 +1,24 @@
 import { SkeletonList } from "@/shared/components/PageSkeleton/Skeleton";
-import { useEffect } from "react";
+import { Fragment, useEffect } from "react";
 import {
   useSocialFeedStore,
   type FeedFilterType,
 } from "../store/socialFeedStore";
 import { FeedPostCard } from "./FeedPostCard";
+import SuggestedHabitsCard from "@/features/habits/components/SuggestedHabitsCard";
+import { useSuggestedHabits } from "@/features/habits/hooks/useSuggestedHabits";
+import { useUserHabitDataStore } from "@/features/habits/store/userHabitProgressStore";
 import { Button } from "@/shared/components/Button";
 import { UnderlineTabs, type TabItem } from "@/shared/components/Tabs";
 import { FaCompass } from "react-icons/fa";
 import { FailureInline } from "@/shared/components/Failure";
 
+const SUGGESTED_COUNT = 3;
+const SUGGESTIONS_AFTER_POST = 3;
+
 function UserFeed() {
+  const hasHabits = useUserHabitDataStore((s) => s.loaded && !s.error && s.user_habits.length > 0);
+  const suggestedHabits = useSuggestedHabits(hasHabits, SUGGESTED_COUNT);
   const posts = useSocialFeedStore((s) => s.posts);
   const filter = useSocialFeedStore((s) => s.filter);
   const setFilter = useSocialFeedStore((s) => s.setFilter);
@@ -24,6 +32,10 @@ function UserFeed() {
   useEffect(() => {
     void ensureFeed();
   }, [ensureFeed]);
+
+  const showSuggestions =
+    hasHabits && suggestedHabits.length > 0 && (filter === "all" || filter === "interests");
+  const suggestionsIndex = Math.min(SUGGESTIONS_AFTER_POST, posts.length) - 1;
 
   const filterTabs: TabItem<FeedFilterType>[] = [
     { key: "all", label: "All" },
@@ -48,8 +60,18 @@ function UserFeed() {
       ) : posts.length > 0 ? (
         <div className="w-full flex flex-col gap-4">
           <div className="w-full flex flex-col divide-y divide-ui-border lg:divide-y-0 lg:gap-4">
-            {posts.map((post) => (
-              <FeedPostCard key={post.id} post={post} />
+            {posts.map((post, index) => (
+              <Fragment key={post.id}>
+                <FeedPostCard post={post} />
+                {showSuggestions && index === suggestionsIndex && (
+                  <SuggestedHabitsCard
+                    title="Try something new"
+                    habits={suggestedHabits}
+                    source="feed"
+                    className="py-4 lg:p-5 lg:rounded-2xl lg:border lg:border-ui-border lg:bg-ui-surface-raised lg:shadow-2xs"
+                  />
+                )}
+              </Fragment>
             ))}
           </div>
           {error && (

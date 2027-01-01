@@ -58,7 +58,7 @@ class MyHabitsNotifier extends AsyncNotifier<List<UserHabit>> {
     state = next;
   }
 
-  Future<void> take(TakeHabitRequest request) async {
+  Future<void> take(TakeHabitRequest request, {String? source}) async {
     final adopted = !(state.value ?? const <UserHabit>[]).any(
       (habit) => habit.templateId == request.templateId,
     );
@@ -66,6 +66,7 @@ class MyHabitsNotifier extends AsyncNotifier<List<UserHabit>> {
     if (adopted) {
       ref.track(AnalyticsEvents.habitAdopted, {
         AnalyticsProps.templateId: request.templateId,
+        AnalyticsProps.source: ?source,
       });
     }
     await refresh();

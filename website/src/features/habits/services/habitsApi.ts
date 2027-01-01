@@ -52,6 +52,17 @@ export async function deleteHabitTemplate(templateId: string): Promise<void> {
   await api.delete(apiPath(endpoints.habits_templates, templateId));
 }
 
+export interface SuggestedHabit extends HabitTemplateDetails {
+  reason: string | null;
+}
+
+export async function fetchSuggestedHabits(size: number): Promise<SuggestedHabit[]> {
+  const res = await api.get<SuggestedHabit[]>(endpoints.habits_templates_suggested, {
+    params: { size },
+  });
+  return res.data;
+}
+
 export async function fetchCategoryTemplates(
   categoryId: string,
   size: number,

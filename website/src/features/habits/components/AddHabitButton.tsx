@@ -15,7 +15,7 @@ type AddableHabit = Pick<UserHabitProgress, "template_id" | "name" | "unit_abbre
 
 interface AddHabitButtonProps {
   habit: AddableHabit;
-  source?: "profile" | "habits" | "home";
+  source?: "profile" | "habits" | "home" | "feed";
   onAdded?: () => void;
 }
 

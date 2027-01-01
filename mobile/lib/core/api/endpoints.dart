@@ -8,6 +8,7 @@ abstract final class Endpoints {
   static const habitsMe = '/habits/me';
   static const habitsUnits = '/habits/units';
   static const habitsTemplates = '/habits/templates';
+  static const habitsTemplatesSuggested = '/habits/templates/suggested';
   static const habitsTemplatesMe = '/habits/templates/me';
   static const tasks = '/tasks';
   static const tasksMe = '/tasks/me';

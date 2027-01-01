@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:upfler_mobile/features/habits/providers/my_habits_provider.dart';
+import 'package:upfler_mobile/features/habits/providers/suggested_habits_provider.dart';
 import 'package:upfler_mobile/features/habits/widgets/today_habit_rings.dart';
 import 'package:upfler_mobile/features/notifications/providers/unread_count_provider.dart';
 import 'package:upfler_mobile/features/social/models/feed_filter.dart';
@@ -54,6 +55,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
       _settle(() => ref.read(socialFeedProvider.notifier).fetchFeed()),
       _settle(() => ref.read(myHabitsProvider.notifier).refresh()),
       _settle(() => ref.refresh(suggestedPeopleProvider.future)),
+      _settle(() => ref.refresh(suggestedHabitsProvider.future)),
       _settle(() => ref.read(unreadCountProvider.notifier).refresh()),
     ]);
   }

@@ -26,6 +26,10 @@ class HabitTemplateResponse(BaseModel):
     is_owner: bool = False
 
 
+class SuggestedHabitResponse(HabitTemplateResponse):
+    reason: str | None = None
+
+
 class HabitTemplatePostRequest(BaseModel):
     category_id: UUID
     name: str = Field(min_length=1, max_length=100)

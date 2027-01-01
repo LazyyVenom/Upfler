@@ -66,6 +66,9 @@ FakeResponderAdapter _adapter({
     if (path == '/habits/me') return (200, [if (withHabit) _habit]);
     if (path == '/habits/logs') return (200, <Object?>[]);
     if (path == '/habits/templates') return (200, _page(_templates));
+    if (path == '/habits/templates/suggested') {
+      return (200, _templates.take(4).toList());
+    }
     if (path == '/habits/templates/me') return (200, _page([]));
     if (path == '/categories') return (200, _page([]));
     if (path == '/tasks/me/stats') {

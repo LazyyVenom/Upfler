@@ -121,6 +121,9 @@ FakeResponderAdapter _adapter({
     if (method == 'GET' && path == '/habits/templates') {
       return (200, _page(templates));
     }
+    if (method == 'GET' && path == '/habits/templates/suggested') {
+      return (200, templates);
+    }
     if (method == 'GET' && path == '/habits/templates/me') {
       return (200, _page([]));
     }

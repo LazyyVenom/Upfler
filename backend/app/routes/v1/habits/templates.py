@@ -14,7 +14,9 @@ from app.schemas.habits import (
     HabitTemplatePostRequest,
     HabitTemplatePostResponse,
     HabitTemplateResponse,
+    SuggestedHabitResponse,
 )
+from app.services.habit_suggestions import suggest_habits
 from app.services.habits import (
     create_template,
     delete_template,
@@ -54,6 +56,15 @@ def create_habit_template(
 @router.get("/me", response_model=Page[HabitTemplateResponse])
 def list_my_habit_templates(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     return paginate(get_user_habit_templates(db, user.id, viewer_id=user.id))
+
+
+@router.get("/suggested", response_model=list[SuggestedHabitResponse])
+def list_suggested_habits(
+    size: int = Query(3, ge=1, le=10),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    return suggest_habits(db, user, size)
 
 
 @router.get("/{template_id}", response_model=HabitTemplateResponse)

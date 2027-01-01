@@ -9,6 +9,9 @@ import '../support/social_test_support.dart';
 
 import 'package:upfler_mobile/shared/widgets/ui_skeletons.dart';
 
+Iterable<RecordedRequest> _feedRequests(FakeResponderAdapter adapter) =>
+    adapter.requests.where((r) => r.path == '/social/feed');
+
 void main() {
   testWidgets('loads the feed again once the username arrives', (tester) async {
     final adapter = FakeResponderAdapter(
@@ -31,7 +34,7 @@ void main() {
 
     expect(find.text('First win'), findsOneWidget);
     expect(find.text('No posts yet'), findsNothing);
-    expect(adapter.requests, hasLength(2));
+    expect(_feedRequests(adapter), hasLength(2));
   });
 
   testWidgets('shows loading, then the posts', (tester) async {
@@ -50,7 +53,7 @@ void main() {
 
     await tester.pumpAndSettle();
     expect(find.text('First win'), findsOneWidget);
-    expect(adapter.requests.single.queryParameters['filter'], 'all');
+    expect(_feedRequests(adapter).single.queryParameters['filter'], 'all');
   });
 
   testWidgets('empty mine filter offers a new post', (tester) async {
@@ -67,14 +70,15 @@ void main() {
     await tester.tap(find.text('Mine'));
     await tester.pumpAndSettle();
 
-    expect(adapter.requests.last.queryParameters['filter'], 'my_logs');
+    expect(_feedRequests(adapter).last.queryParameters['filter'], 'my_logs');
     expect(find.text('No posts yet'), findsOneWidget);
     expect(find.text('New post'), findsOneWidget);
   });
 
   testWidgets('a failed load shows the error and retries', (tester) async {
     var calls = 0;
-    final adapter = FakeResponderAdapter((_) {
+    final adapter = FakeResponderAdapter((options) {
+      if (options.path != '/social/feed') return (200, <Object?>[]);
       calls++;
       if (calls == 1) return (500, {'detail': 'Feed is down'});
       return (200, pageJson([postJson(id: 'ok', content: 'Back online')]));
