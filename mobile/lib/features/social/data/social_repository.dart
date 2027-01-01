@@ -4,6 +4,7 @@ import 'package:upfler_mobile/core/api/dio_provider.dart';
 import 'package:upfler_mobile/core/api/endpoints.dart';
 import 'package:upfler_mobile/core/api/path_segment.dart';
 import 'package:upfler_mobile/features/social/models/comment_page.dart';
+import 'package:upfler_mobile/features/social/models/composer_item.dart';
 import 'package:upfler_mobile/features/social/models/create_post_request.dart';
 import 'package:upfler_mobile/features/social/models/feed_filter.dart';
 import 'package:upfler_mobile/features/social/models/feed_page.dart';
@@ -51,6 +52,16 @@ class SocialRepository {
       '${Endpoints.socialPosts}/${pathSegment(postId)}',
     );
     return FeedPost.fromJson(res.data!);
+  }
+
+  Future<List<ComposerItem>> fetchPostSuggestions() async {
+    final res = await _dio.get<List<dynamic>>(
+      '${Endpoints.socialPosts}/suggestions',
+    );
+    return [
+      for (final item in res.data!)
+        ComposerItem.suggestion(item as Map<String, dynamic>),
+    ];
   }
 
   Future<FeedPost> createPost(CreatePostRequest request) async {

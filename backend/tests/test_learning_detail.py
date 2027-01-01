@@ -172,24 +172,9 @@ def test_stale_snapshot_is_masked_at_read_time(client, db):
     assert attachment["learning_id"] is None
 
 
-def test_private_learning_on_private_post_is_hidden(client):
-    _, owner = register(client)
-    _, stranger = register(client)
-    learning = make_learning(client, owner, "PRIVATE")
-    make_post(
-        client,
-        owner,
-        "PRIVATE",
-        attachments=[{"attachment_type": "LEARNING", "learning_id": learning["id"]}],
-    )
-    assert get_learning(client, learning["id"], stranger).status_code == 404
-    assert get_learning(client, learning["id"]).status_code == 404
-    assert get_learning(client, learning["id"], owner).status_code == 200
-
-
 def test_new_learning_inherits_post_publishing_type(client):
     _, owner = register(client)
-    for kind in ("PUBLIC", "FRIENDS", "PRIVATE"):
+    for kind in ("PUBLIC", "FRIENDS"):
         post_id = make_post(
             client,
             owner,
@@ -203,4 +188,4 @@ def test_new_learning_inherits_post_publishing_type(client):
         detail = get_learning(client, learning_id, owner).json()
         assert detail["publishing_type"] == kind
     public_id = client.get("/learnings", headers=owner).json()["items"]
-    assert {item["publishing_type"] for item in public_id} == {"PUBLIC", "FRIENDS", "PRIVATE"}
+    assert {item["publishing_type"] for item in public_id} == {"PUBLIC", "FRIENDS"}

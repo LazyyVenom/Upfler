@@ -90,9 +90,6 @@ def test_post_mention_respects_visibility(client):
     assert social(client, fan) == []
     assert social(client, stranger) == []
 
-    make_post(client, author, f"@{friend_name} private", "PRIVATE")
-    assert len(social(client, friend, "MENTION")) == 1
-
 
 def test_blocked_pair_not_notified(client):
     author_name, author = register(client)

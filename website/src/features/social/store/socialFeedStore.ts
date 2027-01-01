@@ -285,6 +285,8 @@ export const useSocialFeedStore = create<SocialFeedState>((set, get) => ({
     track("post_created", {
       has_attachment: attachmentCount > 0,
       attachment_count: attachmentCount,
+      today_count: data.todayCount ?? 0,
+      has_details: data.content.length > 0,
       publishing_type: publishingTypeProp(data.publishingType),
     });
     data.attachments?.forEach((att) => {

@@ -94,9 +94,20 @@ export interface CreateAttachmentInput {
   snapshot_data?: SnapshotData;
 }
 
+export type PostAudience = Exclude<PublishingType, "PRIVATE">;
+
+export interface PostSuggestion {
+  id: string;
+  attachment_type: AttachmentType;
+  publishing_type: PublishingType;
+  already_posted: boolean;
+  snapshot_data: SnapshotData;
+}
+
 export interface CreatePostData {
   title?: string;
   content: string;
-  publishingType: PublishingType;
+  publishingType: PostAudience;
   attachments?: CreateAttachmentInput[];
+  todayCount?: number;
 }

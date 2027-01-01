@@ -34,10 +34,7 @@ function AddPost() {
         </button>
       </div>
 
-      <CreatePostModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-      />
+      {isModalOpen && <CreatePostModal onClose={() => setIsModalOpen(false)} />}
     </>
   );
 }

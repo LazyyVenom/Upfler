@@ -254,7 +254,13 @@ def assert_not_found(response):
     assert count(html, r'name="robots"') == 1
     assert count(html, r"<title>Page not found · UpFler</title>") == 1
     assert count(html, r"<title") == 1
-    for managed in ('rel="canonical"', 'name="description"', 'property="og:', 'name="twitter:', "ld+json"):
+    for managed in (
+        'rel="canonical"',
+        'name="description"',
+        'property="og:',
+        'name="twitter:',
+        "ld+json",
+    ):
         assert managed not in html
     assert '<link rel="icon" href="/favicon.ico" />' in html
     assert '<script type="module" crossorigin src="/assets/index-abc.js"></script>' in html
@@ -264,7 +270,6 @@ def assert_not_found(response):
 def test_not_found_and_private_content(client, db, shell, habit_fixtures):
     name, owner, habits = seeded_owner(client, habit_fixtures)
     friends_post = make_post(client, owner, "FRIENDS")
-    private_post = make_post(client, owner, "PRIVATE")
     friends_learning = make_learning(client, owner, "FRIENDS")
     private_learning = make_learning(client, owner, "PRIVATE")
     deleted_post = make_post(client, owner, "PUBLIC")
@@ -278,7 +283,6 @@ def test_not_found_and_private_content(client, db, shell, habit_fixtures):
         f"habits/{habits['FRIENDS']}",
         f"habits/{uuid.uuid4()}",
         f"p/{friends_post}",
-        f"p/{private_post}",
         f"p/{deleted_post}",
         f"l/{friends_learning}",
         f"l/{private_learning}",
@@ -379,7 +383,6 @@ def test_posts_sitemap(client, db):
     gone, gone_headers = register(client)
     public_post = make_post(client, owner, "PUBLIC")
     friends_post = make_post(client, owner, "FRIENDS")
-    private_post = make_post(client, owner, "PRIVATE")
     deleted_post = make_post(client, owner, "PUBLIC")
     client.delete(f"/social/posts/{deleted_post}", headers=owner)
     gone_post = make_post(client, gone_headers, "PUBLIC")
@@ -391,7 +394,7 @@ def test_posts_sitemap(client, db):
     urls = sitemap(client, "posts")
     assert urls[f"https://upfler.com/p/{public_post}"] is not None
     assert urls[f"https://upfler.com/l/{public_learning}"] is not None
-    for hidden in (friends_post, private_post, deleted_post, gone_post):
+    for hidden in (friends_post, deleted_post, gone_post):
         assert f"https://upfler.com/p/{hidden}" not in urls
     for hidden in (friends_learning, gone_learning):
         assert f"https://upfler.com/l/{hidden}" not in urls

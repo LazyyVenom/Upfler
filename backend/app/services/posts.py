@@ -1,5 +1,6 @@
 from bisect import bisect_right
 from collections.abc import Iterable
+from datetime import datetime, time, timedelta
 from typing import Literal
 from uuid import UUID
 
@@ -10,7 +11,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from app.models.enums import PublishingType
 from app.models.follows import Follow
 from app.models.goals import Goal
-from app.models.habits.habit_loggings import HabitLogging
+from app.models.habits.habit_loggings import HabitLogging, Status
 from app.models.habits.habit_templates import HabitTemplate
 from app.models.habits.user_habits import UserHabit
 from app.models.learnings import Learning
@@ -29,6 +30,7 @@ from app.schemas.social.posts import (
     PostAttachmentResponse,
     PostCreate,
     PostResponse,
+    PostSuggestion,
     ReactionsSummary,
     ReactionToggleResponse,
     UserReactions,
@@ -47,16 +49,18 @@ from app.services.post_visibility import visible_post_clause
 from app.services.rewards import award
 from app.services.streaks import effective_streak
 from app.services.visibility import active_user_clause
-from app.utils.dates import local_today
+from app.utils.dates import local_today, resolve_zone
 from app.utils.mentions import extract_mentions
 
 FeedFilter = Literal["all", "interests", "following", "my_logs"]
 
+SUGGESTION_LIMIT = 10
 PUBLISHING_RANK = {
     PublishingType.PRIVATE: 0,
     PublishingType.FRIENDS: 1,
     PublishingType.PUBLIC: 2,
 }
+PRIVATE_POST = "Posts can be public or for friends"
 UNAVAILABLE_LEARNING = {"title": None, "takeaway": None, "category": None, "unavailable": True}
 LEARNING_TOO_PRIVATE = (
     "This learning is more private than the post. Change its visibility or pick another one."
@@ -271,6 +275,101 @@ def _habit_log_snapshot(db: Session, user: User, log: HabitLogging) -> dict:
     }
 
 
+def _task_snapshot(task: Task) -> dict:
+    return {"task_id": str(task.id), "title": task.title, "completed": bool(task.completed)}
+
+
+def _posted_ids(db: Session, user: User, column, ids: list[UUID]) -> set[UUID]:
+    rows = (
+        db.query(column)
+        .join(Post, Post.id == PostAttachment.post_id)
+        .filter(Post.user_id == user.id, Post.deleted_at.is_(None), column.in_(ids))
+    )
+    return {row[0] for row in rows}
+
+
+def suggest_attachments(db: Session, user: User) -> list[PostSuggestion]:
+    today = local_today(user.timezone)
+    day_start = datetime.combine(today, time.min, resolve_zone(user.timezone))
+    day_end = datetime.combine(today + timedelta(days=1), time.min, resolve_zone(user.timezone))
+
+    logs = (
+        db.query(HabitLogging, UserHabit.publishing_type)
+        .join(
+            UserHabit,
+            (UserHabit.template_id == HabitLogging.template_id)
+            & (UserHabit.user_id == HabitLogging.user_id),
+        )
+        .filter(
+            HabitLogging.user_id == user.id,
+            HabitLogging.date == today,
+            HabitLogging.value > 0,
+            HabitLogging.status != Status.SKIPPED,
+            UserHabit.is_active.is_(True),
+        )
+        .order_by(HabitLogging.logged_at.desc(), HabitLogging.id)
+        .all()
+    )
+    tasks = (
+        db.query(Task)
+        .filter(
+            Task.user_id == user.id,
+            Task.completed.is_(True),
+            Task.completed_at >= day_start,
+            Task.completed_at < day_end,
+        )
+        .order_by(Task.completed_at.desc(), Task.id)
+        .limit(SUGGESTION_LIMIT)
+        .all()
+    )
+    learnings = (
+        db.query(Learning)
+        .filter(
+            Learning.user_id == user.id,
+            Learning.deleted_at.is_(None),
+            Learning.created_at >= day_start,
+            Learning.created_at < day_end,
+        )
+        .order_by(Learning.created_at.desc(), Learning.id)
+        .limit(SUGGESTION_LIMIT)
+        .all()
+    )
+    posted = (
+        _posted_ids(db, user, PostAttachment.habit_log_id, [log.id for log, _ in logs])
+        | _posted_ids(db, user, PostAttachment.task_id, [task.id for task in tasks])
+        | _posted_ids(db, user, PostAttachment.learning_id, [item.id for item in learnings])
+    )
+    found = [
+        *(
+            (AttachmentType.HABIT_LOG, log.id, publishing_type, _habit_log_snapshot(db, user, log))
+            for log, publishing_type in logs
+        ),
+        *(
+            (AttachmentType.TASK, task.id, task.publishing_type, _task_snapshot(task))
+            for task in tasks
+        ),
+        *(
+            (
+                AttachmentType.LEARNING,
+                item.id,
+                item.publishing_type,
+                learning_snapshot(item, item.publishing_type),
+            )
+            for item in learnings
+        ),
+    ]
+    return [
+        PostSuggestion(
+            id=row_id,
+            attachment_type=kind,
+            publishing_type=publishing_type or PublishingType.PRIVATE,
+            already_posted=row_id in posted,
+            snapshot_data=snapshot,
+        )
+        for kind, row_id, publishing_type, snapshot in found
+    ]
+
+
 def _build_attachment(
     db: Session,
     user: User,
@@ -310,15 +409,13 @@ def _build_attachment(
     else:
         task = _owned_or_422(db, Task, data.task_id, user.id, "task_id")
         attachment.task_id = task.id
-        attachment.snapshot_data = {
-            "task_id": str(task.id),
-            "title": task.title,
-            "completed": bool(task.completed),
-        }
+        attachment.snapshot_data = _task_snapshot(task)
     return attachment
 
 
 def create_post(db: Session, current_user: User, data: PostCreate) -> PostResponse:
+    if data.publishing_type == PublishingType.PRIVATE:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, PRIVATE_POST)
     mentioned = resolve_mentions(db, extract_mentions(data.content))
     post = Post(
         user_id=current_user.id,

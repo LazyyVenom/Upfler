@@ -129,6 +129,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Add details'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(1), 'Reading with @al');
     await tester.pump(mentionSearchDebounce);
     await tester.pumpAndSettle();

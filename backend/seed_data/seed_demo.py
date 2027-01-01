@@ -996,12 +996,6 @@ def run_demo(db: Session) -> dict:
                     PublishingType.FRIENDS,
                     AttachmentType.GOAL,
                 ),
-                (
-                    "Private note to self",
-                    "Review this when motivation dips.",
-                    PublishingType.PRIVATE,
-                    AttachmentType.TASK,
-                ),
             ],
         )
     if demo_posts or other_posts:

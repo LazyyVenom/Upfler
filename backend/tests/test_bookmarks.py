@@ -37,10 +37,10 @@ def test_feed_marks_bookmarked_posts(client, auth_headers):
     assert next(p for p in feed["items"] if p["id"] == post_id)["is_bookmarked"] is True
 
 
-def test_cannot_bookmark_private_post_of_other_user(client, auth_headers):
+def test_cannot_bookmark_hidden_post_of_other_user(client, auth_headers):
     other = register(client, "bmother")
-    private_id = post(client, other, "PRIVATE")
-    assert client.put(f"/bookmarks/POST/{private_id}", headers=auth_headers).status_code == 404
+    hidden_id = post(client, other, "FRIENDS")
+    assert client.put(f"/bookmarks/POST/{hidden_id}", headers=auth_headers).status_code == 404
 
 
 def test_deleted_post_disappears_from_bookmarks(client, auth_headers):

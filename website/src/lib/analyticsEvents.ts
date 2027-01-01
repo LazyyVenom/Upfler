@@ -41,9 +41,12 @@ export interface AnalyticsEvents {
     has_habit: boolean;
   };
   habit_attached: { surface: "focus"; template_id: string };
+  post_composer_opened: { suggested_count: number };
   post_created: {
     has_attachment: boolean;
     attachment_count: number;
+    today_count: number;
+    has_details: boolean;
     publishing_type: Lowercase<PublishingType>;
   };
   learning_created: { source: LearningSource };

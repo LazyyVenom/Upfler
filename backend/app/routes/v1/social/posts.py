@@ -11,6 +11,7 @@ from app.schemas.social.posts import (
     FeedListResponse,
     PostCreate,
     PostResponse,
+    PostSuggestion,
     ReactionToggleRequest,
     ReactionToggleResponse,
 )
@@ -63,6 +64,14 @@ def create_post(
     user: User = Depends(get_current_user),
 ):
     return posts_service.create_post(db, current_user=user, data=request)
+
+
+@router.get("/posts/suggestions", response_model=list[PostSuggestion])
+def get_post_suggestions(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    return posts_service.suggest_attachments(db, user)
 
 
 @router.get("/posts/{post_id}", response_model=PostResponse)

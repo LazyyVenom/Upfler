@@ -118,9 +118,9 @@ def test_cannot_report_invisible_comment(client):
     owner_name, owner = register(client)
     _, stranger = register(client)
     blocker_name, blocker = register(client)
-    private_post = make_post(client, owner, "PRIVATE")
-    private_comment = comment(client, owner, private_post)
-    assert report(client, stranger, private_comment).status_code == 404
+    hidden_post = make_post(client, owner, "FRIENDS")
+    hidden_comment = comment(client, owner, hidden_post)
+    assert report(client, stranger, hidden_comment).status_code == 404
 
     public_post = make_post(client, owner)
     public_comment = comment(client, owner, public_post)

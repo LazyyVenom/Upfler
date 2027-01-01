@@ -7,6 +7,7 @@ abstract final class AnalyticsEvents {
   static const taskCreated = 'task_created';
   static const focusSessionStarted = 'focus_session_started';
   static const focusSessionCompleted = 'focus_session_completed';
+  static const postComposerOpened = 'post_composer_opened';
   static const postCreated = 'post_created';
   static const learningCreated = 'learning_created';
   static const goalCreated = 'goal_created';
@@ -40,6 +41,9 @@ abstract final class AnalyticsProps {
   static const kind = 'kind';
   static const hasAttachment = 'has_attachment';
   static const attachmentCount = 'attachment_count';
+  static const todayCount = 'today_count';
+  static const hasDetails = 'has_details';
+  static const suggestedCount = 'suggested_count';
   static const publishingType = 'publishing_type';
   static const type = 'type';
   static const speciesId = 'species_id';

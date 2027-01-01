@@ -1,5 +1,6 @@
 import threading
 import uuid
+from datetime import timedelta
 
 from _clock import utc_today
 from sqlalchemy import event
@@ -69,11 +70,20 @@ def test_friends_post_hidden_from_anonymous_and_one_way_follower(client):
     assert post_id not in feed_ids(client, None, "all")
 
 
-def test_private_post_returns_404_to_others(client):
+def test_posts_cannot_be_private(client):
+    name, owner = register(client)
+    response = client.post(
+        "/social/posts", json={"content": "x", "publishing_type": "PRIVATE"}, headers=owner
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Posts can be public or for friends"
+    assert user_posts(client, name, owner)["total"] == 0
+
+
+def test_only_the_author_can_delete_a_post(client):
     _, owner = register(client)
     _, other = register(client)
-    post_id = make_post(client, owner, "PRIVATE")
-    assert client.get(f"/social/posts/{post_id}", headers=other).status_code == 404
+    post_id = make_post(client, owner)
     assert client.delete(f"/social/posts/{post_id}", headers=other).status_code == 404
 
 
@@ -84,14 +94,13 @@ def test_cannot_react_to_invisible_posts(client, db):
     owner_name, owner = register(client)
     _, fan = register(client)
     follow(client, fan, owner_name)
-    for kind in ("PRIVATE", "FRIENDS"):
-        post_id = make_post(client, owner, kind)
-        response = client.post(
-            f"/social/posts/{post_id}/react", json={"reaction_type": "FIRE"}, headers=fan
-        )
-        assert response.status_code == 404
-        assert db.query(PostReaction).filter(PostReaction.post_id == post_id).count() == 0
-        assert db.query(Notification).filter(Notification.entity_key == post_id).count() == 0
+    post_id = make_post(client, owner, "FRIENDS")
+    response = client.post(
+        f"/social/posts/{post_id}/react", json={"reaction_type": "FIRE"}, headers=fan
+    )
+    assert response.status_code == 404
+    assert db.query(PostReaction).filter(PostReaction.post_id == post_id).count() == 0
+    assert db.query(Notification).filter(Notification.entity_key == post_id).count() == 0
 
 
 def test_suspended_author_hidden_from_feed_and_post(client, db):
@@ -379,7 +388,6 @@ def test_user_posts_visibility_per_viewer(client):
     follow(client, friend, author_name)
     public_id = make_post(client, author, "PUBLIC")
     friends_id = make_post(client, author, "FRIENDS")
-    private_id = make_post(client, author, "PRIVATE")
     other_id = make_post(client, stranger, "PUBLIC")
 
     def ids(headers=None):
@@ -388,7 +396,7 @@ def test_user_posts_visibility_per_viewer(client):
     assert ids() == {public_id}
     assert ids(stranger) == {public_id}
     assert ids(friend) == {public_id, friends_id}
-    assert ids(author) == {public_id, friends_id, private_id}
+    assert ids(author) == {public_id, friends_id}
     assert other_id not in ids(author)
 
 
@@ -450,3 +458,69 @@ def test_habit_log_snapshot_uses_effective_streak(client, auth_headers, habit, d
     )
     assert response.status_code == 201, response.text
     assert response.json()["attachments"][0]["snapshot_data"]["streak_days"] == 0
+
+
+def suggestions(client, headers):
+    response = client.get("/social/posts/suggestions", headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def log_habit(client, headers, habit, value, day):
+    response = client.post(
+        "/habits/logs",
+        json={"template_id": habit, "value": value, "date": day.isoformat(), "mode": "SET"},
+        headers=headers,
+    )
+    assert response.status_code == 200, response.text
+    return response.json()["id"]
+
+
+def test_suggestions_need_sign_in(client):
+    assert client.get("/social/posts/suggestions").status_code == 401
+
+
+def test_suggestions_offer_todays_habit_log_until_it_is_posted(client, auth_headers, habit):
+    log_habit(client, auth_headers, habit, 5.0, utc_today() - timedelta(days=1))
+    assert suggestions(client, auth_headers) == []
+
+    log_id = log_habit(client, auth_headers, habit, 3.0, utc_today())
+    [item] = suggestions(client, auth_headers)
+    assert item["id"] == log_id
+    assert item["attachment_type"] == "HABIT_LOG"
+    assert item["publishing_type"] == "PUBLIC"
+    assert item["already_posted"] is False
+    assert item["snapshot_data"]["habit_name"] == "Run"
+    assert item["snapshot_data"]["logged_value"] == 3.0
+
+    post_id = make_post(
+        client,
+        auth_headers,
+        attachments=[{"attachment_type": "HABIT_LOG", "habit_log_id": log_id}],
+    )
+    assert suggestions(client, auth_headers)[0]["already_posted"] is True
+
+    client.delete(f"/social/posts/{post_id}", headers=auth_headers)
+    assert suggestions(client, auth_headers)[0]["already_posted"] is False
+
+
+def test_suggestions_skip_undone_logs(client, auth_headers, habit):
+    log_habit(client, auth_headers, habit, 0.0, utc_today())
+    assert suggestions(client, auth_headers) == []
+
+
+def test_suggestions_offer_tasks_done_and_learnings_from_today(client):
+    _, owner = register(client)
+    _, other = register(client)
+    done = client.post("/tasks", json={"title": "Ship it"}, headers=owner).json()["id"]
+    client.post("/tasks", json={"title": "Still open"}, headers=owner)
+    client.patch(f"/tasks/{done}", json={"completed": True}, headers=owner)
+    client.post(
+        "/learnings", json={"title": "Rest matters", "publishing_type": "FRIENDS"}, headers=owner
+    )
+
+    items = suggestions(client, owner)
+    assert [
+        (i["attachment_type"], i["snapshot_data"]["title"], i["publishing_type"]) for i in items
+    ] == [("TASK", "Ship it", "PRIVATE"), ("LEARNING", "Rest matters", "FRIENDS")]
+    assert suggestions(client, other) == []
