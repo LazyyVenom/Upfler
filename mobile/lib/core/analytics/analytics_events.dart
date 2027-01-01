@@ -71,6 +71,11 @@ abstract final class FollowSources {
   static const near = 'near';
 }
 
+abstract final class HabitAdoptSources {
+  static const first = 'home';
+  static const feed = 'feed';
+}
+
 enum HabitLogSource { ring, sheet, row, detail }
 
 enum LearningSource { form, post }

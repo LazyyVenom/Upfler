@@ -18,6 +18,7 @@ interface HabitTemplateSmallProps {
   template_id: string;
   name: string;
   category: string;
+  note?: string;
   showCategory?: boolean;
   actions?: React.ReactNode;
 }
@@ -26,6 +27,7 @@ export function HabitTemplateSmall({
   template_id,
   name,
   category,
+  note,
   showCategory = true,
   actions,
 }: HabitTemplateSmallProps) {
@@ -44,7 +46,7 @@ export function HabitTemplateSmall({
           </span>
           {showCategory && (
             <span className="text-[11px] text-ui-text-muted truncate leading-tight mt-0.5">
-              {category}
+              {note ?? category}
             </span>
           )}
         </div>

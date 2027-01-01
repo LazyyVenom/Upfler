@@ -46,6 +46,17 @@ class HabitTemplatesRepository {
     return Page.fromJson(res.data!, HabitTemplate.fromJson);
   }
 
+  Future<List<HabitTemplate>> fetchSuggested({required int size}) async {
+    final res = await _dio.get<List<dynamic>>(
+      Endpoints.habitsTemplatesSuggested,
+      queryParameters: {'size': size},
+    );
+    return [
+      for (final j in res.data!)
+        HabitTemplate.fromJson(j as Map<String, dynamic>),
+    ];
+  }
+
   Future<HabitTemplate> fetchOne(String templateId) async {
     final res = await _dio.get<Map<String, dynamic>>(
       '${Endpoints.habitsTemplates}/${pathSegment(templateId)}',

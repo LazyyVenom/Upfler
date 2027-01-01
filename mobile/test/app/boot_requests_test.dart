@@ -148,7 +148,8 @@ void main() {
     for (final path in _homePaths) {
       expect(backend.count(path), 1, reason: path);
     }
-    expect(backend.adapter.requests, hasLength(1 + _homePaths.length));
+    expect(backend.count('/habits/templates/suggested'), 1);
+    expect(backend.adapter.requests, hasLength(2 + _homePaths.length));
   });
 
   testWidgets('a cached user skips the splash wait for /users/me', (

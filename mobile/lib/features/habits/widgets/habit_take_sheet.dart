@@ -7,12 +7,17 @@ import 'package:upfler_mobile/features/habits/utils/habit_format.dart';
 import 'package:upfler_mobile/features/habits/widgets/habit_target_form.dart';
 import 'package:upfler_mobile/shared/widgets/ui_sheet.dart';
 
-Future<void> showHabitTakeSheet(BuildContext context, HabitTemplate template) {
+Future<void> showHabitTakeSheet(
+  BuildContext context,
+  HabitTemplate template, {
+  String? source,
+}) {
   return showHabitAddSheet(
     context,
     templateId: template.id,
     name: template.name,
     unitAbbreviation: template.unitAbbreviation,
+    source: source,
   );
 }
 
@@ -22,6 +27,7 @@ Future<void> showHabitAddSheet(
   required String name,
   String? unitAbbreviation,
   HabitTargetValues? initial,
+  String? source,
 }) {
   return showUiSheet<void>(
     context,
@@ -41,6 +47,7 @@ Future<void> showHabitAddSheet(
                   targetType: values.targetType,
                   publishingType: values.publishingType,
                 ),
+                source: source,
               );
           if (sheetContext.mounted) {
             Navigator.of(sheetContext).pop();

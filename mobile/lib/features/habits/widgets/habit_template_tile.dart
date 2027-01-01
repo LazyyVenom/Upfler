@@ -9,12 +9,14 @@ class HabitTemplateTile extends StatelessWidget {
     super.key,
     required this.name,
     required this.category,
+    this.note,
     required this.onTap,
     this.trailing,
   });
 
   final String name;
   final String category;
+  final String? note;
   final VoidCallback onTap;
   final Widget? trailing;
 
@@ -56,7 +58,7 @@ class HabitTemplateTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 UiText(
-                  category,
+                  note ?? category,
                   size: UiTextSize.s11,
                   color: ui.textMuted,
                   maxLines: 1,

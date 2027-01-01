@@ -330,6 +330,15 @@ void main() {
     );
     expect(analytics.events.single.name, AnalyticsEvents.habitAdopted);
     expect(analytics.events.single.properties, {'template_id': 't-tea'});
+
+    await notifier.take(
+      const TakeHabitRequest(templateId: 't-run', targetValue: 1),
+      source: HabitAdoptSources.feed,
+    );
+    expect(analytics.events.last.properties, {
+      'template_id': 't-run',
+      'source': 'feed',
+    });
   });
 
   test('removeLog tracks habit_log_undone after the API succeeds', () async {

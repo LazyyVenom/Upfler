@@ -11,6 +11,7 @@ export const endpoints = {
   habits_me: "/habits/me",
   habits_units: "/habits/units",
   habits_templates: "/habits/templates",
+  habits_templates_suggested: "/habits/templates/suggested",
   habits_templates_me: "/habits/templates/me",
   mine_xp: "/xp/me",
   xp_history: "/xp/me/history",

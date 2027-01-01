@@ -1,9 +1,16 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:upfler_mobile/shared/widgets/ui_failure.dart';
+import 'package:upfler_mobile/core/analytics/analytics_events.dart';
 import 'package:upfler_mobile/core/session/session_controller.dart';
+import 'package:upfler_mobile/features/habits/models/habit_template.dart';
+import 'package:upfler_mobile/features/habits/providers/my_habits_provider.dart';
+import 'package:upfler_mobile/features/habits/providers/suggested_habits_provider.dart';
+import 'package:upfler_mobile/features/habits/widgets/suggested_habit_list.dart';
 import 'package:upfler_mobile/features/social/models/feed_filter.dart';
 import 'package:upfler_mobile/features/social/providers/social_feed_provider.dart';
 import 'package:upfler_mobile/features/social/widgets/create_post_sheet.dart';
@@ -13,6 +20,9 @@ import 'package:upfler_mobile/shared/widgets/ui_empty_state.dart';
 import 'package:upfler_mobile/shared/widgets/ui_tabs.dart';
 import 'package:upfler_mobile/shared/widgets/ui_skeletons.dart';
 import 'package:upfler_mobile/shared/widgets/ui_swipe_tabs.dart';
+
+const _suggestedCount = 3;
+const _suggestionsAfterPost = 3;
 
 class UserFeedSlivers extends ConsumerStatefulWidget {
   const UserFeedSlivers({super.key, this.drag});
@@ -54,6 +64,16 @@ class _UserFeedSliversState extends ConsumerState<UserFeedSlivers> {
     );
     final notifier = ref.read(socialFeedProvider.notifier);
     final posts = state.posts;
+    final hasHabits = ref.watch(
+      myHabitsProvider.select((s) => s.value?.isNotEmpty ?? false),
+    );
+    final suggested =
+        hasHabits &&
+            (state.filter == FeedFilter.all ||
+                state.filter == FeedFilter.interests)
+        ? ref.watch(suggestedHabitsProvider).value ?? const <HabitTemplate>[]
+        : const <HabitTemplate>[];
+    final suggestionsIndex = math.min(_suggestionsAfterPost, posts.length) - 1;
     final hasMore = posts.length < state.total;
 
     return SliverMainAxisGroup(
@@ -105,13 +125,42 @@ class _UserFeedSliversState extends ConsumerState<UserFeedSlivers> {
               final post = posts[index];
               return UiSwipeSlide(
                 key: ValueKey(post.id),
-                child: FeedPostCard(post: post),
+                child: suggested.isNotEmpty && index == suggestionsIndex
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: UiSpace.s4,
+                        children: [
+                          FeedPostCard(post: post),
+                          _SuggestedHabits(
+                            habits: suggested.take(_suggestedCount).toList(),
+                          ),
+                        ],
+                      )
+                    : FeedPostCard(post: post),
               );
             },
           )
         else
           const SliverToBoxAdapter(child: UiSwipeSlide(child: _EmptyFeed())),
         const SliverToBoxAdapter(child: SizedBox(height: UiSpace.s6)),
+      ],
+    );
+  }
+}
+
+class _SuggestedHabits extends StatelessWidget {
+  const _SuggestedHabits({required this.habits});
+
+  final List<HabitTemplate> habits;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: UiSpace.s2,
+      children: [
+        const SuggestedHabitsHeader(title: 'Try something new'),
+        SuggestedHabitTiles(habits: habits, source: HabitAdoptSources.feed),
       ],
     );
   }
