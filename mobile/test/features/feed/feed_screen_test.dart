@@ -293,7 +293,7 @@ void main() {
     await tester.ensureVisible(find.widgetWithText(UiButton, 'New post'));
     await tester.tap(find.widgetWithText(UiButton, 'New post'));
     await tester.pumpAndSettle();
-    expect(find.text('Title (optional)'), findsOneWidget);
+    expect(find.text('What did you do today?'), findsOneWidget);
   });
 
   testWidgets('bell shows the unread dot', (tester) async {

@@ -5,6 +5,7 @@ import { getWithPrefetch } from "@/core/api/prefetch";
 import type {
   FeedPost,
   CreatePostData,
+  PostSuggestion,
   ReactionType,
   SnapshotData,
 } from "../types/feed";
@@ -133,6 +134,11 @@ export async function fetchUserPostsApi(
 export async function fetchPostApi(postId: string): Promise<FeedPost> {
   const res = await api.get<RawPostResponse>(apiPath(endpoints.social_posts, postId));
   return mapRawPostToFeedPost(res.data);
+}
+
+export async function fetchPostSuggestions(): Promise<PostSuggestion[]> {
+  const res = await api.get<PostSuggestion[]>(apiPath(endpoints.social_posts, "suggestions"));
+  return res.data;
 }
 
 export async function createPostApi(data: CreatePostData): Promise<FeedPost> {

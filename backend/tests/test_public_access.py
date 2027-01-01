@@ -105,7 +105,6 @@ def test_anonymous_user_posts_only_public(client):
     name, owner = register(client)
     public = make_post(client, owner, "PUBLIC")
     make_post(client, owner, "FRIENDS")
-    make_post(client, owner, "PRIVATE")
 
     response = client.get(f"/social/users/{name}/posts")
     assert response.status_code == 200

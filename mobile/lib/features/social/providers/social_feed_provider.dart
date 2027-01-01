@@ -238,13 +238,15 @@ class SocialFeedNotifier extends Notifier<SocialFeedState> {
     }
   }
 
-  Future<void> addPost(CreatePostRequest request) async {
+  Future<void> addPost(CreatePostRequest request, {int todayCount = 0}) async {
     _filterCache.clear();
     final username = ref.read(currentUsernameProvider);
     final created = await _social.createPost(request);
     ref.track(AnalyticsEvents.postCreated, {
       AnalyticsProps.hasAttachment: request.attachments.isNotEmpty,
       AnalyticsProps.attachmentCount: request.attachments.length,
+      AnalyticsProps.todayCount: todayCount,
+      AnalyticsProps.hasDetails: request.content.isNotEmpty,
       AnalyticsProps.publishingType: request.publishingType.name,
     });
     for (final attachment in request.attachments) {

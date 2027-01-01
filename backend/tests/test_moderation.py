@@ -306,7 +306,7 @@ def test_report_validation(client):
 def test_cannot_report_invisible_post(client):
     _, owner = register(client)
     _, other = register(client)
-    post_id = make_post(client, owner, "PRIVATE")
+    post_id = make_post(client, owner, "FRIENDS")
     assert report_post(client, other, post_id).status_code == 404
 
 
@@ -371,9 +371,7 @@ def test_blocked_user_can_still_report_public_post_and_profile(client):
     assert client.get(f"/social/posts/{post_id}", headers=victim).status_code == 404
     assert report_post(client, victim, post_id).status_code == 204
     body = {"reason": "HARASSMENT"}
-    assert (
-        client.post(f"/users/{owner_name}/report", json=body, headers=victim).status_code == 204
-    )
+    assert client.post(f"/users/{owner_name}/report", json=body, headers=victim).status_code == 204
 
 
 def test_blocked_former_friend_can_report_friends_post(client):
@@ -386,8 +384,6 @@ def test_blocked_former_friend_can_report_friends_post(client):
     assert report_post(client, friend, post_id).status_code == 204
     _, stranger = register(client)
     assert report_post(client, stranger, post_id).status_code == 404
-    private_id = make_post(client, owner, "PRIVATE")
-    assert report_post(client, friend, private_id).status_code == 404
 
 
 def test_report_user(client, db, posthog):

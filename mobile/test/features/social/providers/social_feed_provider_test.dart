@@ -348,6 +348,8 @@ void main() {
       expect(analytics.events.first.properties, {
         'has_attachment': true,
         'attachment_count': 2,
+        'today_count': 0,
+        'has_details': true,
         'publishing_type': 'friends',
       });
       expect(analytics.events.last.name, 'learning_created');

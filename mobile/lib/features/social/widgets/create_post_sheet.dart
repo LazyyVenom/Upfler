@@ -1,34 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:upfler_mobile/core/analytics/replay_mask.dart';
+import 'package:upfler_mobile/core/analytics/analytics.dart';
+import 'package:upfler_mobile/core/analytics/analytics_events.dart';
 import 'package:upfler_mobile/core/api/api_error.dart';
 import 'package:upfler_mobile/core/models/publishing_type.dart';
+import 'package:upfler_mobile/features/social/models/composer_item.dart';
 import 'package:upfler_mobile/features/social/models/create_post_request.dart';
 import 'package:upfler_mobile/features/social/models/post_text.dart';
+import 'package:upfler_mobile/features/social/providers/composer_sources_provider.dart';
 import 'package:upfler_mobile/features/social/providers/social_feed_provider.dart';
-import 'package:upfler_mobile/features/social/widgets/create_post_attachment_pickers.dart';
-import 'package:upfler_mobile/features/social/widgets/mention_text_field.dart';
-import 'package:upfler_mobile/features/social/widgets/post_markdown_body.dart';
+import 'package:upfler_mobile/features/social/widgets/attachment_search.dart';
+import 'package:upfler_mobile/features/social/widgets/composer_item_row.dart';
+import 'package:upfler_mobile/features/social/widgets/post_details_field.dart';
 import 'package:upfler_mobile/shared/theme/ui.dart';
 import 'package:upfler_mobile/shared/widgets/ui_button.dart';
-import 'package:upfler_mobile/shared/widgets/ui_chip.dart';
-import 'package:upfler_mobile/shared/widgets/ui_divider.dart';
 import 'package:upfler_mobile/shared/widgets/ui_input.dart';
+import 'package:upfler_mobile/shared/widgets/ui_segmented_toggle.dart';
 import 'package:upfler_mobile/shared/widgets/ui_sheet.dart';
-import 'package:upfler_mobile/shared/widgets/ui_tabs.dart';
 import 'package:upfler_mobile/shared/widgets/ui_text.dart';
-import 'package:upfler_mobile/shared/widgets/ui_visibility_toggle.dart';
 
 Future<bool?> showCreatePostSheet(BuildContext context) {
   return showUiSheet<bool>(
     context,
     title: 'New post',
+    scrolls: false,
     builder: (_) => const CreatePostForm(),
   );
 }
-
-enum _Picker { habit, learning, goal, task }
 
 class CreatePostForm extends ConsumerStatefulWidget {
   const CreatePostForm({super.key});
@@ -40,70 +39,53 @@ class CreatePostForm extends ConsumerStatefulWidget {
 class _CreatePostFormState extends ConsumerState<CreatePostForm> {
   final _title = TextEditingController();
   final _content = TextEditingController();
-  PublishingType _publishing = PublishingType.public;
-  int _tab = 0;
+  final _contentFocus = FocusNode();
+  PublishingType _audience = PublishingType.public;
+  Map<String, bool> _choices = {};
+  final List<ComposerItem> _added = [];
+  bool _detailsOpen = false;
+  bool _searching = false;
   bool _submitting = false;
   String? _submitError;
-  final List<DraftAttachment> _attachments = [];
-  _Picker? _picker;
+
+  @override
+  void initState() {
+    super.initState();
+    ref
+        .read(composerSuggestionsProvider.future)
+        .then((items) => items.length, onError: (_) => 0)
+        .then((count) {
+          if (!mounted) return;
+          ref.track(AnalyticsEvents.postComposerOpened, {
+            AnalyticsProps.suggestedCount: count,
+          });
+        });
+  }
 
   @override
   void dispose() {
     _title.dispose();
     _content.dispose();
+    _contentFocus.dispose();
     super.dispose();
   }
 
-  void _insertMarkdown(String prefix, [String suffix = '']) {
-    final text = _content.text;
-    final selection = _content.selection;
-    final start = selection.isValid ? selection.start : text.length;
-    final end = selection.isValid ? selection.end : text.length;
-    final selected = text.substring(start, end);
-    final body = selected.isEmpty ? 'text' : selected;
-    _content.value = TextEditingValue(
-      text: text.replaceRange(start, end, '$prefix$body$suffix'),
-      selection: TextSelection(
-        baseOffset: start + prefix.length,
-        extentOffset: start + prefix.length + body.length,
-      ),
-    );
-  }
-
-  void _insertBlock(String block) {
-    final text = _content.text;
-    final selection = _content.selection;
-    final start = selection.isValid ? selection.start : text.length;
-    final end = selection.isValid ? selection.end : text.length;
-    _content.value = TextEditingValue(
-      text: text.replaceRange(start, end, block),
-      selection: TextSelection.collapsed(offset: start + block.length),
-    );
-  }
-
-  void _togglePicker(_Picker picker) {
-    setState(() => _picker = _picker == picker ? null : picker);
-  }
-
-  void _addAttachment(DraftAttachment attachment) {
+  void _pick(ComposerItem item, Set<String> known) {
     setState(() {
-      _attachments.add(attachment);
-      _picker = null;
+      if (!known.contains(item.key)) _added.add(item);
+      _choices = {..._choices, item.key: true};
+      _searching = false;
     });
   }
 
-  bool get _canPublish =>
-      !_submitting &&
-      canPublishPost(
-        title: _title.text,
-        content: _content.text,
-        attachmentCount: _attachments.length,
-      );
+  void _toggleDetails() {
+    setState(() => _detailsOpen = !_detailsOpen);
+    if (_detailsOpen) _contentFocus.requestFocus();
+  }
 
-  Future<void> _submit() async {
-    if (!_canPublish) return;
+  Future<void> _submit(List<ComposerItem> selected) async {
+    if (_submitting) return;
     final title = _title.text.trim();
-    final content = _content.text.trim();
     setState(() {
       _submitting = true;
       _submitError = null;
@@ -114,247 +96,183 @@ class _CreatePostFormState extends ConsumerState<CreatePostForm> {
           .addPost(
             CreatePostRequest(
               title: title.isEmpty ? null : title,
-              content: content,
-              publishingType: _publishing,
-              attachments: [for (final a in _attachments) a.request],
+              content: _content.text.trim(),
+              publishingType: _audience,
+              attachments: [for (final item in selected) item.request],
             ),
+            todayCount: selected.where((item) => item.today).length,
           );
       if (mounted) Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted || isCancelled(error)) return;
       setState(() {
         _submitting = false;
-        _submitError = apiErrorMessage(error, 'Failed to publish post');
+        _submitError = apiErrorMessage(error, 'Could not post. Try again.');
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final items = [
+      ...ref.watch(composerSuggestionsProvider).value ?? const <ComposerItem>[],
+      ..._added,
+    ];
+    final known = {for (final item in items) item.key};
+    final shown = shareableFirst(items, _audience);
+    final selected = selectedItems(items, _choices, _audience);
+    final selectedKeys = {for (final item in selected) item.key};
+    final full = selected.length >= maxPostAttachments;
+    final fields = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: UiSpace.s4,
       children: [
         UiInput(
           controller: _title,
-          hint: 'Title (optional)',
+          hint: 'What did you do today?',
           maxLength: 200,
           autofocus: true,
         ),
-        UiTabs(
-          compact: true,
-          tabs: const [
-            UiTab(label: 'Write'),
-            UiTab(label: 'Preview'),
-          ],
-          selectedIndex: _tab,
-          onChanged: (index) => setState(() => _tab = index),
-        ),
-        if (_tab == 0) _buildEditor(context) else _buildPreview(context),
-        _buildAttachments(context),
-        _buildFooter(context),
-      ],
-    );
-  }
-
-  Widget _buildEditor(BuildContext context) {
-    final tools = <(FaIconData, String, VoidCallback)>[
-      (FontAwesomeIcons.bold, 'Bold', () => _insertMarkdown('**', '**')),
-      (FontAwesomeIcons.italic, 'Italic', () => _insertMarkdown('*', '*')),
-      (FontAwesomeIcons.code, 'Inline Code', () => _insertMarkdown('`', '`')),
-      (FontAwesomeIcons.quoteRight, 'Quote', () => _insertMarkdown('> ')),
-      (FontAwesomeIcons.listUl, 'Bullet List', () => _insertMarkdown('- ')),
-      (
-        FontAwesomeIcons.squareCheck,
-        'Checklist',
-        () => _insertBlock('- [x] Done\n- [ ] Next'),
-      ),
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: UiSpace.s2,
-      children: [
-        Row(
-          spacing: UiSpace.s1,
-          children: [
-            for (final (icon, tooltip, onTap) in tools)
-              Tooltip(
-                message: tooltip,
-                child: UiButton(
-                  iconOnly: true,
-                  variant: UiButtonVariant.ghost,
-                  size: UiButtonSize.xs,
-                  semanticLabel: tooltip,
-                  leftIcon: FaIcon(icon, size: UiIconSize.sm),
-                  onPressed: onTap,
-                ),
-              ),
-          ],
-        ),
-        MentionTextField(
-          controller: _content,
-          hint: 'What did you learn or achieve today?',
-          minLines: 5,
-          maxLines: 10,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildPreview(BuildContext context) {
-    final ui = context.ui;
-    return ValueListenableBuilder<TextEditingValue>(
-      valueListenable: _content,
-      builder: (context, value, _) {
-        final text = value.text.trim();
-        return Container(
-          width: double.infinity,
-          constraints: const BoxConstraints(minHeight: 120, maxHeight: 256),
-          padding: const EdgeInsets.all(UiSpace.s3_5),
-          decoration: BoxDecoration(
-            color: ui.surface,
-            borderRadius: UiRadius.brXl,
-            border: Border.all(color: ui.border),
-          ),
-          child: SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            child: text.isEmpty
-                ? UiText(
-                    'Nothing to preview',
-                    size: UiTextSize.xs,
-                    color: ui.textMuted,
-                    italic: true,
-                  )
-                : ReplayMask(child: PostMarkdownBody(data: value.text)),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildAttachments(BuildContext context) {
-    final ui = context.ui;
-    final pickers = [
-      (_Picker.habit, '+ Habit', FontAwesomeIcons.fire, ui.warning),
-      (_Picker.learning, '+ Learning', FontAwesomeIcons.lightbulb, ui.accent),
-      (_Picker.goal, '+ Goal', FontAwesomeIcons.bullseye, ui.accent),
-      (_Picker.task, '+ Task', FontAwesomeIcons.squareCheck, ui.accent),
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: UiSpace.s2,
-      children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: UiSpace.s2,
-          runSpacing: UiSpace.s2,
-          children: [
-            UiText(
-              'Attach',
-              size: UiTextSize.sm,
-              weight: UiWeight.semibold,
-              color: ui.textHeading,
-            ),
-            Wrap(
-              spacing: UiSpace.s1_5,
-              runSpacing: UiSpace.s1_5,
-              children: [
-                for (final (picker, label, icon, color) in pickers)
-                  UiChip(
-                    label: label,
-                    leadingIcon: FaIcon(
-                      icon,
-                      size: UiIconSize.xs,
-                      color: _picker == picker ? null : color,
-                    ),
-                    selected: _picker == picker,
-                    shape: UiChipShape.rounded,
-                    onTap: () => _togglePicker(picker),
-                  ),
-              ],
-            ),
-          ],
-        ),
-        switch (_picker) {
-          _Picker.habit => HabitAttachmentPicker(onAttach: _addAttachment),
-          _Picker.learning => LearningAttachmentPicker(
-            onAttach: _addAttachment,
-          ),
-          _Picker.goal => GoalAttachmentPicker(onAttach: _addAttachment),
-          _Picker.task => TaskAttachmentPicker(onAttach: _addAttachment),
-          null => const SizedBox.shrink(),
-        },
-        if (_attachments.isNotEmpty)
-          Wrap(
+        if (_detailsOpen)
+          PostDetailsField(controller: _content, focusNode: _contentFocus),
+        if (shown.isNotEmpty)
+          Column(
             spacing: UiSpace.s2,
-            runSpacing: UiSpace.s2,
             children: [
-              for (var i = 0; i < _attachments.length; i++)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 200),
-                  child: UiChip(
-                    label: _attachments[i].label,
-                    leadingIcon: FaIcon(
-                      _attachments[i].icon,
-                      size: UiIconSize.xs,
-                      color: _attachments[i].color,
-                    ),
-                    onRemove: () => setState(() => _attachments.removeAt(i)),
-                    removeLabel: 'Remove ${_attachments[i].label}',
-                  ),
+              for (final item in shown)
+                ComposerItemRow(
+                  key: ValueKey(item.key),
+                  item: item,
+                  audience: _audience,
+                  selected: selectedKeys.contains(item.key),
+                  onTap: full && !selectedKeys.contains(item.key)
+                      ? null
+                      : () => setState(
+                          () => _choices = {
+                            ..._choices,
+                            item.key: !selectedKeys.contains(item.key),
+                          },
+                        ),
                 ),
             ],
           ),
       ],
     );
-  }
-
-  Widget _buildFooter(BuildContext context) {
-    final ui = context.ui;
-    return ListenableBuilder(
-      listenable: Listenable.merge([_title, _content]),
-      builder: (context, _) {
-        final canPublish = _canPublish;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: UiSpace.s3,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: UiSpace.s3,
+      children: [
+        Flexible(
+          child: SingleChildScrollView(
+            child: _searching
+                ? AttachmentSearch(
+                    audience: _audience,
+                    exclude: known,
+                    onPick: (item) => _pick(item, known),
+                  )
+                : fields,
+          ),
+        ),
+        Wrap(
+          spacing: UiSpace.s2,
           children: [
-            const UiDivider(),
+            UiButton(
+              label: _searching
+                  ? 'Back'
+                  : shown.isEmpty
+                  ? 'Add progress'
+                  : 'Add more',
+              variant: UiButtonVariant.ghost,
+              size: UiButtonSize.sm,
+              leftIcon: FaIcon(
+                _searching
+                    ? FontAwesomeIcons.chevronLeft
+                    : FontAwesomeIcons.plus,
+                size: UiIconSize.sm,
+              ),
+              onPressed: full && !_searching
+                  ? null
+                  : () => setState(() => _searching = !_searching),
+            ),
+            if (!_searching)
+              UiButton(
+                label: _detailsOpen
+                    ? 'Hide details'
+                    : _content.text.trim().isEmpty
+                    ? 'Add details'
+                    : 'Edit details',
+                variant: UiButtonVariant.ghost,
+                size: UiButtonSize.sm,
+                leftIcon: FaIcon(
+                  _detailsOpen
+                      ? FontAwesomeIcons.chevronUp
+                      : FontAwesomeIcons.chevronDown,
+                  size: UiIconSize.sm,
+                ),
+                onPressed: _toggleDetails,
+              ),
+          ],
+        ),
+        if (_submitError case final error?)
+          UiText(error, size: UiTextSize.xs, color: context.ui.danger),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          runSpacing: UiSpace.s2,
+          children: [
             Semantics(
               container: true,
               explicitChildNodes: true,
               label: 'Audience',
-              child: UiVisibilityToggle(
-                value: _publishing,
-                onChanged: (value) => setState(() => _publishing = value),
+              child: UiSegmentedToggle<PublishingType>(
+                size: UiSegmentedSize.sm,
+                expand: false,
+                activeValue: _audience,
+                onChanged: (audience) => setState(() {
+                  _choices = choicesForAudience(items, _choices, audience);
+                  _audience = audience;
+                }),
+                options: const [
+                  UiSegmentedOption(
+                    value: PublishingType.public,
+                    label: 'Public',
+                    icon: FaIcon(
+                      FontAwesomeIcons.earthAmericas,
+                      size: UiIconSize.xs,
+                    ),
+                  ),
+                  UiSegmentedOption(
+                    value: PublishingType.friends,
+                    label: 'Friends',
+                    icon: FaIcon(
+                      FontAwesomeIcons.userGroup,
+                      size: UiIconSize.xs,
+                    ),
+                  ),
+                ],
               ),
             ),
-            Wrap(
-              alignment: WrapAlignment.end,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: UiSpace.s2,
-              runSpacing: UiSpace.s2,
-              children: [
-                if (_submitError != null)
-                  UiText(_submitError!, size: UiTextSize.xs, color: ui.danger)
-                else if (!canPublish && !_submitting)
-                  UiText(
-                    'Add a title, text or an attachment',
-                    size: UiTextSize.xs,
-                    color: ui.textMuted,
-                  ),
-                UiButton(
-                  label: 'Post',
-                  size: UiButtonSize.sm,
-                  loading: _submitting,
-                  onPressed: canPublish ? _submit : null,
-                ),
-              ],
+            ListenableBuilder(
+              listenable: Listenable.merge([_title, _content]),
+              builder: (context, _) => UiButton(
+                label: 'Post',
+                size: UiButtonSize.sm,
+                loading: _submitting,
+                onPressed:
+                    !_submitting &&
+                        canPublishPost(
+                          title: _title.text,
+                          content: _content.text,
+                          attachmentCount: selected.length,
+                        )
+                    ? () => _submit(selected)
+                    : null,
+              ),
             ),
           ],
-        );
-      },
+        ),
+      ],
     );
   }
 }

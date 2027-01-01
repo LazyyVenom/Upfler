@@ -108,14 +108,6 @@ def test_friends_post_comments_need_mutual_follow(client):
     assert listed(client, post_id, friend)["total"] == 1
 
 
-def test_private_post_comments_only_for_owner(client):
-    _, owner = register(client)
-    _, other = register(client)
-    post_id = make_post(client, owner, "PRIVATE")
-    assert comment(client, other, post_id).status_code == 404
-    assert comment(client, owner, post_id).status_code == 201
-
-
 def test_logged_out_reads_public_only_and_cannot_post(client):
     _, owner = register(client)
     public_id = make_post(client, owner)

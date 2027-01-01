@@ -47,6 +47,14 @@ class PostAttachmentResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class PostSuggestion(BaseModel):
+    id: UUID
+    attachment_type: AttachmentType
+    publishing_type: PublishingType
+    already_posted: bool
+    snapshot_data: dict
+
+
 class ReactionsSummary(BaseModel):
     fire: int = 0
     clap: int = 0

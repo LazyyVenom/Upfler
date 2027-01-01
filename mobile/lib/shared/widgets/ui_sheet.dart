@@ -13,6 +13,7 @@ Future<T?> showUiSheet<T>(
   bool showCloseButton = true,
   bool isDismissible = true,
   bool fullHeight = false,
+  bool scrolls = true,
   EdgeInsets? padding,
 }) {
   final ui = context.ui;
@@ -47,6 +48,24 @@ Future<T?> showUiSheet<T>(
                 Navigator.of(sheetContext).pop();
               },
             );
+      final insets = EdgeInsets.fromLTRB(
+        padding?.left ?? UiSpace.s6,
+        padding?.top ?? UiSpace.s2,
+        padding?.right ?? UiSpace.s6,
+        (padding?.bottom ?? UiSpace.s6) + bottomInset,
+      );
+      final content = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ?header,
+          if (header != null) const SizedBox(height: UiSpace.s4),
+          if (scrolls)
+            builder(sheetContext)
+          else
+            Flexible(child: builder(sheetContext)),
+        ],
+      );
       return Semantics(
         scopesRoute: true,
         explicitChildNodes: true,
@@ -60,23 +79,9 @@ Future<T?> showUiSheet<T>(
                   Expanded(child: builder(sheetContext)),
                 ],
               )
-            : SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(
-                  padding?.left ?? UiSpace.s6,
-                  padding?.top ?? UiSpace.s2,
-                  padding?.right ?? UiSpace.s6,
-                  (padding?.bottom ?? UiSpace.s6) + bottomInset,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ?header,
-                    if (header != null) const SizedBox(height: UiSpace.s4),
-                    builder(sheetContext),
-                  ],
-                ),
-              ),
+            : scrolls
+            ? SingleChildScrollView(padding: insets, child: content)
+            : Padding(padding: insets, child: content),
       );
     },
   );
