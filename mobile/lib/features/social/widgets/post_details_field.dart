@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:upfler_mobile/core/analytics/replay_mask.dart';
+import 'package:upfler_mobile/features/social/utils/list_editing.dart';
 import 'package:upfler_mobile/features/social/widgets/mention_text_field.dart';
 import 'package:upfler_mobile/features/social/widgets/post_markdown_body.dart';
 import 'package:upfler_mobile/shared/theme/ui.dart';
@@ -77,6 +78,7 @@ class _PostDetailsFieldState extends State<PostDetailsField> {
             maxLength: 10000,
             minLines: 4,
             maxLines: 10,
+            inputFormatters: const [ListEditingFormatter()],
           ),
         Row(
           children: [

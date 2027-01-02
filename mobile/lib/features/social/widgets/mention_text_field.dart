@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:upfler_mobile/core/analytics/analytics.dart';
 import 'package:upfler_mobile/core/analytics/analytics_events.dart';
@@ -28,6 +29,7 @@ class MentionTextField extends ConsumerStatefulWidget {
     this.enabled = true,
     this.suggestionsAbove = false,
     this.textInputAction,
+    this.inputFormatters,
     this.onSubmitted,
   });
 
@@ -41,6 +43,7 @@ class MentionTextField extends ConsumerStatefulWidget {
   final bool enabled;
   final bool suggestionsAbove;
   final TextInputAction? textInputAction;
+  final List<TextInputFormatter>? inputFormatters;
   final ValueChanged<String>? onSubmitted;
 
   @override
@@ -124,6 +127,7 @@ class _MentionTextFieldState extends ConsumerState<MentionTextField> {
       size: widget.size,
       enabled: widget.enabled,
       textInputAction: widget.textInputAction,
+      inputFormatters: widget.inputFormatters,
       onSubmitted: widget.onSubmitted,
     );
     final query = _query;
