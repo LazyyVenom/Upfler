@@ -3,7 +3,7 @@ from datetime import date, timedelta
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import and_, case, exists, func, literal, or_
+from sqlalchemy import and_, case, exists, func, literal, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.query import RowReturningQuery
@@ -128,6 +128,27 @@ def list_habit_progress(db: Session, user: User) -> list[dict]:
     return items
 
 
+def shared_habit_clause(viewer_id: UUID | None):
+    shared = and_(
+        UserHabit.is_active.is_(True),
+        UserHabit.publishing_type == PublishingType.PUBLIC,
+        active_user_clause(),
+        not_blocked_clause(viewer_id, UserHabit.user_id),
+    )
+    return shared if viewer_id is None else and_(shared, UserHabit.user_id != viewer_id)
+
+
+def _people_count(viewer_id: UUID | None):
+    return (
+        select(func.count())
+        .select_from(UserHabit)
+        .join(User, User.id == UserHabit.user_id)
+        .where(UserHabit.template_id == HabitTemplate.id, shared_habit_clause(viewer_id))
+        .correlate(HabitTemplate)
+        .scalar_subquery()
+    )
+
+
 def build_template_query(db: Session, viewer_id: UUID | None = None) -> RowReturningQuery:
     is_owner = (
         case((HabitTemplate.creator_id == viewer_id, True), else_=False)
@@ -146,6 +167,7 @@ def build_template_query(db: Session, viewer_id: UUID | None = None) -> RowRetur
             Unit.name.label("unit_name"),
             Unit.abbreviation.label("unit_abbreviation"),
             is_owner.label("is_owner"),
+            _people_count(viewer_id).label("people_count"),
         )
         .join(Category, HabitTemplate.category_id == Category.id)
         .outerjoin(Icon, HabitTemplate.icon_id == Icon.id)

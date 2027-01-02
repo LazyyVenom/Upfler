@@ -15,6 +15,7 @@ import 'package:upfler_mobile/features/habits/providers/habit_template_provider.
 import 'package:upfler_mobile/features/habits/providers/my_habits_provider.dart';
 import 'package:upfler_mobile/features/habits/widgets/habit_detail_header.dart';
 import 'package:upfler_mobile/features/habits/widgets/habit_history_log_list.dart';
+import 'package:upfler_mobile/features/habits/widgets/habit_people_link.dart';
 import 'package:upfler_mobile/features/habits/widgets/habit_progress_card.dart';
 import 'package:upfler_mobile/features/habits/widgets/habit_stats_section.dart';
 import 'package:upfler_mobile/features/habits/widgets/habit_take_sheet.dart';
@@ -88,6 +89,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
                       _templateFallback(context, template)
                     else ...[
                       HabitDetailHeader(template: templateValue),
+                      HabitPeopleLink(template: templateValue),
                       ..._ownSections(
                         context,
                         isOwn: isOwn,

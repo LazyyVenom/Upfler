@@ -69,6 +69,7 @@ class SuggestedHabitTiles extends ConsumerWidget {
             name: habit.name,
             category: habit.categoryName,
             note: habit.reason,
+            people: habit.peopleCount,
             onTap: added.contains(habit.id)
                 ? () => context.push(tabPath(context, 'habits/${habit.id}'))
                 : () => showHabitTakeSheet(context, habit, source: source),

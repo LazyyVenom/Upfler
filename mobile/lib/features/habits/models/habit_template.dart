@@ -14,6 +14,7 @@ abstract class HabitTemplate with _$HabitTemplate {
     @JsonKey(name: 'unit_name') required String unitName,
     @JsonKey(name: 'unit_abbreviation') String? unitAbbreviation,
     String? reason,
+    @JsonKey(name: 'people_count') @Default(0) int peopleCount,
   }) = _HabitTemplate;
 
   factory HabitTemplate.fromJson(Map<String, dynamic> json) =>

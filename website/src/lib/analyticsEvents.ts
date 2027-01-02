@@ -4,7 +4,7 @@ import type { SignInFailureKind } from "@/features/auth/store/authStore";
 export type HabitLogSource = "ring" | "row" | "sheet" | "web";
 export type FocusSessionMode = "timer" | "stopwatch";
 export type LearningSource = "form" | "post";
-export type FollowSource = "profile" | "follow_list" | "suggestions" | "near";
+export type FollowSource = "profile" | "follow_list" | "suggestions" | "near" | "habit";
 export type HabitAdoptSource = "detail" | "profile" | "habits" | "home" | "feed";
 export type MentionSurface = "post" | "comment";
 export type FailureShownKind =

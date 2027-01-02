@@ -142,6 +142,7 @@ List<RouteBase> _detailRoutes() => [
   postDetailRoute(),
   userProfileRoute(),
   habitDetailRoute(),
+  habitPeopleRoute(),
   nearRoute(),
   learningDetailRoute(),
 ];

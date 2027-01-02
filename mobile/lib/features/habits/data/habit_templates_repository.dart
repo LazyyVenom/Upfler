@@ -6,6 +6,7 @@ import 'package:upfler_mobile/core/api/path_segment.dart';
 import 'package:upfler_mobile/core/api/page.dart';
 import 'package:upfler_mobile/features/habits/models/habit_template.dart';
 import 'package:upfler_mobile/features/habits/models/habit_template_create.dart';
+import 'package:upfler_mobile/features/profile/models/follow_list_item.dart';
 
 class HabitTemplatesRepository {
   HabitTemplatesRepository(this._dio);
@@ -55,6 +56,18 @@ class HabitTemplatesRepository {
       for (final j in res.data!)
         HabitTemplate.fromJson(j as Map<String, dynamic>),
     ];
+  }
+
+  Future<Page<FollowListItem>> fetchPeople(
+    String templateId, {
+    required int page,
+    required int size,
+  }) async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      '${Endpoints.habitsTemplates}/${pathSegment(templateId)}/people',
+      queryParameters: {'page': page, 'size': size},
+    );
+    return Page.fromJson(res.data!, FollowListItem.fromJson);
   }
 
   Future<HabitTemplate> fetchOne(String templateId) async {

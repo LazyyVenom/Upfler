@@ -23,3 +23,7 @@ export function unitDisplay(name: string | null | undefined, abbreviation: strin
   if (!abbr || normalizeUnit(unit) === normalizeUnit(abbr)) return unit;
   return `${unit} (${abbr})`;
 }
+
+export function peopleDoThis(count: number): string {
+  return count === 1 ? "1 person does this" : `${count} people do this`;
+}

@@ -77,6 +77,7 @@ function UserTemplates({
           name={tpl.name}
           template_id={tpl.id}
           category={tpl.category_name}
+          people={tpl.people_count}
         />
       ))}
     </div>

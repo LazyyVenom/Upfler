@@ -30,6 +30,7 @@ const template = {
   unit_name: "Times",
   unit_abbreviation: "x",
   is_owner: true,
+  people_count: 0,
 };
 
 let container: HTMLDivElement;

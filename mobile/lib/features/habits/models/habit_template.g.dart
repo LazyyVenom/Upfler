@@ -15,6 +15,7 @@ _HabitTemplate _$HabitTemplateFromJson(Map<String, dynamic> json) =>
       unitName: json['unit_name'] as String,
       unitAbbreviation: json['unit_abbreviation'] as String?,
       reason: json['reason'] as String?,
+      peopleCount: (json['people_count'] as num?)?.toInt() ?? 0,
     );
 
 Map<String, dynamic> _$HabitTemplateToJson(_HabitTemplate instance) =>
@@ -26,6 +27,7 @@ Map<String, dynamic> _$HabitTemplateToJson(_HabitTemplate instance) =>
       'unit_name': instance.unitName,
       'unit_abbreviation': instance.unitAbbreviation,
       'reason': instance.reason,
+      'people_count': instance.peopleCount,
     };
 
 const _$HabitTypeEnumMap = {

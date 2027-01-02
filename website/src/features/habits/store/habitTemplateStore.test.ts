@@ -22,6 +22,7 @@ const template: TemplateData = {
   unit_name: "Times",
   unit_abbreviation: "x",
   is_owner: true,
+  people_count: 0,
 };
 
 const other: TemplateData = { ...template, id: "t2", name: "Other" };

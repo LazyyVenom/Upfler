@@ -125,6 +125,7 @@ function HabitCatalogPage() {
                   template_id={template.id}
                   name={template.name}
                   category={template.category_name}
+                  people={template.people_count}
                   showCategory={false}
                 />
               ))}

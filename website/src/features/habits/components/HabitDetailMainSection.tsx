@@ -27,6 +27,7 @@ import HabitHeatmapCalendar from "@/features/analytics/components/HabitHeatmapCa
 import { formatAmount } from "@/shared/utils/number";
 import TemplateBookmarkButton from "@/features/social/components/TemplateBookmarkButton";
 import { HabitIcon } from "./HabitIcon";
+import { HabitPeople } from "./HabitPeople";
 import NearHabitLink from "@/features/near/components/NearHabitLink";
 import HabitTemplateOwnerActions from "./HabitTemplateOwnerActions";
 import ActionMenu, { type ActionMenuItem } from "@/shared/components/ActionMenu/ActionMenu";
@@ -225,6 +226,7 @@ export const HabitDetailMainSection: React.FC<HabitDetailMainSectionProps> = ({
             <p className="text-sm text-ui-text-muted">
               Measured in <span className="text-ui-text font-semibold">{unitText}</span>
             </p>
+            <HabitPeople templateId={template.id} count={template.people_count} />
           </div>
         </div>
 
