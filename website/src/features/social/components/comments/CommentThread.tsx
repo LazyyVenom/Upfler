@@ -10,7 +10,7 @@ interface CommentThreadProps {
   myUsername: string | undefined;
   isLoggedIn: boolean;
   onToggle: () => void;
-  onDelete: (comment: PostComment) => Promise<boolean>;
+  onDelete: (comment: PostComment) => void;
   onReply: (comment: PostComment) => void;
   onLike: (comment: PostComment) => void;
 }

@@ -1,14 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:upfler_mobile/core/analytics/analytics_events.dart';
-import 'package:upfler_mobile/core/api/api_error.dart';
 import 'package:upfler_mobile/core/config/env.dart';
 import 'package:upfler_mobile/core/models/publishing_type.dart';
 import 'package:upfler_mobile/features/habits/models/take_habit_request.dart';
 import 'package:upfler_mobile/features/habits/models/user_habit.dart';
-import 'package:upfler_mobile/features/habits/providers/my_habits_provider.dart';
+import 'package:upfler_mobile/features/habits/utils/habit_actions.dart';
 import 'package:upfler_mobile/features/habits/utils/habit_format.dart';
 import 'package:upfler_mobile/features/habits/widgets/habit_icon.dart';
 import 'package:upfler_mobile/features/habits/widgets/habit_log_sheet.dart';
@@ -27,7 +28,6 @@ import 'package:upfler_mobile/shared/widgets/ui_publishing_badge.dart';
 import 'package:upfler_mobile/shared/widgets/ui_sheet.dart';
 import 'package:upfler_mobile/shared/widgets/ui_streak_badge.dart';
 import 'package:upfler_mobile/shared/widgets/ui_text.dart';
-import 'package:upfler_mobile/shared/widgets/ui_toast.dart';
 import 'package:upfler_mobile/shared/layout/tab_paths.dart';
 
 enum _HabitAction { edit, delete }
@@ -99,20 +99,21 @@ class HabitItem extends ConsumerWidget {
         ),
         unitSuffix: unitSuffix(habit.unitAbbreviation),
         submitLabel: 'Save',
-        onSubmit: (values) async {
-          await ref
-              .read(myHabitsProvider.notifier)
-              .take(
-                TakeHabitRequest(
-                  templateId: habit.templateId,
-                  targetValue: values.targetValue,
-                  targetType: values.targetType,
-                  publishingType: values.publishingType,
-                ),
-              );
-          if (sheetContext.mounted) {
-            Navigator.of(sheetContext).pop();
-          }
+        onSubmit: (values) {
+          unawaited(
+            saveHabitNow(
+              sheetContext,
+              TakeHabitRequest(
+                templateId: habit.templateId,
+                targetValue: values.targetValue,
+                targetType: values.targetType,
+                publishingType: values.publishingType,
+              ),
+              name: habit.name,
+              unitAbbreviation: habit.unitAbbreviation,
+            ),
+          );
+          Navigator.of(sheetContext).pop();
         },
       ),
     );
@@ -130,14 +131,7 @@ class HabitItem extends ConsumerWidget {
     if (!confirmed || !context.mounted) {
       return;
     }
-    try {
-      await ref.read(myHabitsProvider.notifier).remove(habit.templateId);
-    } on Object catch (error) {
-      if (context.mounted && !isCancelled(error)) {
-        UiToast.of(context)
-            .push(text: apiErrorMessage(error, 'Failed to remove habit'));
-      }
-    }
+    await removeHabitNow(context, habit.templateId);
   }
 
   @override

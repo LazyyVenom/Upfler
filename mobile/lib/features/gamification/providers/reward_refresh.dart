@@ -6,18 +6,22 @@ import 'package:upfler_mobile/features/pets/providers/pet_quote_provider.dart';
 import 'package:upfler_mobile/features/pets/providers/pet_reaction_provider.dart';
 import 'package:upfler_mobile/features/pets/providers/pets_provider.dart';
 
-void refreshAfterRewards(Ref ref, RewardSummary? rewards) {
-  ref.invalidate(petQuoteProvider);
-  unawaited(ref.read(petsProvider.notifier).fetchPets());
-  if ((rewards?.petXp ?? 0) > 0) {
-    ref.read(petReactionProvider.notifier).react();
-  }
-}
+void refreshAfterRewards(Ref ref, RewardSummary? rewards) =>
+    refreshAfterRewardsIn(ref.container, rewards);
 
-void refreshAfterRewardsFromWidget(WidgetRef ref, RewardSummary? rewards) {
-  ref.invalidate(petQuoteProvider);
-  unawaited(ref.read(petsProvider.notifier).fetchPets());
+void refreshAfterRewardsFromWidget(WidgetRef ref, RewardSummary? rewards) =>
+    refreshAfterRewardsIn(
+      ProviderScope.containerOf(ref.context, listen: false),
+      rewards,
+    );
+
+void refreshAfterRewardsIn(
+  ProviderContainer container,
+  RewardSummary? rewards,
+) {
+  container.invalidate(petQuoteProvider);
+  unawaited(container.read(petsProvider.notifier).fetchPets());
   if ((rewards?.petXp ?? 0) > 0) {
-    ref.read(petReactionProvider.notifier).react();
+    container.read(petReactionProvider.notifier).react();
   }
 }

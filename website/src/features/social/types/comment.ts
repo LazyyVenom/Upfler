@@ -17,6 +17,7 @@ export interface PostComment {
   can_delete: boolean;
   likes_count: number;
   liked: boolean;
+  sending?: boolean;
 }
 
 export type CommentLikes = Pick<PostComment, "likes_count" | "liked">;

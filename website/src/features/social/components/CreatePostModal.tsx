@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { FaChevronDown, FaGlobeAmericas, FaPlus, FaUserFriends } from "react-icons/fa";
-import { getApiError } from "@/core/api/errors";
 import { track } from "@/lib/analytics";
 import { Button } from "@/shared/components/Button";
 import Modal from "@/shared/components/Modal/Modal";
@@ -41,8 +40,6 @@ export function CreatePostModal({ onClose }: { onClose: () => void }) {
   const [audience, setAudience] = useState<PostAudience>(PublishingType.PUBLIC);
   const [items, setItems] = useState<ComposerItem[]>([]);
   const [choices, setChoices] = useState<ComposerChoices>({});
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -82,24 +79,17 @@ export function CreatePostModal({ onClose }: { onClose: () => void }) {
     setSearching(false);
   };
 
-  const handleSubmit = async (event: FormEvent) => {
+  const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (!canPost || submitting) return;
-    setSubmitting(true);
-    setError(null);
-    try {
-      await addPost({
-        title: title.trim() || undefined,
-        content: content.trim(),
-        publishingType: audience,
-        attachments: selected.map((item) => item.input),
-        todayCount: selected.filter((item) => item.today).length,
-      });
-      onClose();
-    } catch (err) {
-      setError(getApiError(err, "Could not post. Try again."));
-      setSubmitting(false);
-    }
+    if (!canPost) return;
+    void addPost({
+      title: title.trim() || undefined,
+      content: content.trim(),
+      publishingType: audience,
+      attachments: selected.map((item) => item.input),
+      todayCount: selected.filter((item) => item.today).length,
+    });
+    onClose();
   };
 
   return (
@@ -165,12 +155,6 @@ export function CreatePostModal({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        {error && (
-          <p role="alert" className="text-xs text-ui-danger">
-            {error}
-          </p>
-        )}
-
         <div className="flex items-center justify-between gap-3 pt-4 border-t border-ui-border">
           <SegmentedToggle<PostAudience>
             options={AUDIENCES}
@@ -179,7 +163,7 @@ export function CreatePostModal({ onClose }: { onClose: () => void }) {
             size="sm"
             ariaLabel="Audience"
           />
-          <Button type="submit" size="sm" isLoading={submitting} disabled={!canPost}>
+          <Button type="submit" size="sm" disabled={!canPost}>
             Post
           </Button>
         </div>

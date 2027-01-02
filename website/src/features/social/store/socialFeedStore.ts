@@ -14,6 +14,7 @@ import {
   toggleReactionApi,
   deletePostApi,
 } from "../services/socialApi";
+import { draftPost } from "../utils/drafts";
 import { addBookmark, removeBookmark } from "../services/bookmarksApi";
 import { getApiError } from "@/core/api/errors";
 import {
@@ -34,8 +35,15 @@ export type FeedFilterType = "all" | "interests" | "following" | "my_logs";
 const PAGE_SIZE = FEED_PAGE_SIZE;
 const feedFreshness = createFreshness(30_000);
 
+export interface OutboxPost {
+  post: FeedPost;
+  data: CreatePostData;
+  failed: boolean;
+}
+
 interface SocialFeedState {
   posts: FeedPost[];
+  outbox: OutboxPost[];
   currentPost: FeedPost | null;
   currentPostFailure: FailureKind | null;
   userPosts: FeedPost[];
@@ -59,8 +67,10 @@ interface SocialFeedState {
   ) => Promise<void>;
   loadMoreUserPosts: () => Promise<void>;
   addPost: (data: CreatePostData) => Promise<void>;
+  retryPost: (id: string) => Promise<void>;
+  discardPost: (id: string) => void;
   toggleReaction: (postId: string, reaction: ReactionType) => Promise<void>;
-  deletePost: (postId: string) => Promise<boolean>;
+  deletePost: (postId: string) => Promise<void>;
   toggleBookmark: (postId: string) => Promise<void>;
   adjustCommentsCount: (postId: string, delta: number) => void;
   removeAuthor: (username: string) => void;
@@ -105,6 +115,12 @@ function findPost(
   );
 }
 
+function restorePost(now: FeedPost[], before: FeedPost[], postId: string): FeedPost[] {
+  const index = before.findIndex((p) => p.id === postId);
+  if (index === -1 || now.some((p) => p.id === postId)) return now;
+  return [...now.slice(0, index), before[index], ...now.slice(index)];
+}
+
 function applyReaction(post: FeedPost, reaction: ReactionType): FeedPost {
   const reactions = { ...post.reactions };
   const userReactions = { ...post.userReactions };
@@ -128,6 +144,7 @@ function applyReaction(post: FeedPost, reaction: ReactionType): FeedPost {
 
 export const useSocialFeedStore = create<SocialFeedState>((set, get) => ({
   posts: [],
+  outbox: [],
   currentPost: null,
   currentPostFailure: null,
   userPosts: [],
@@ -279,29 +296,19 @@ export const useSocialFeedStore = create<SocialFeedState>((set, get) => ({
     }
   },
 
-  addPost: async (data) => {
-    const newPost = await createPostApi(data);
-    const attachmentCount = data.attachments?.length ?? 0;
-    track("post_created", {
-      has_attachment: attachmentCount > 0,
-      attachment_count: attachmentCount,
-      today_count: data.todayCount ?? 0,
-      has_details: data.content.length > 0,
-      publishing_type: publishingTypeProp(data.publishingType),
-    });
-    data.attachments?.forEach((att) => {
-      if (att.new_learning) track("learning_created", { source: "post" });
-    });
-    set((state) => ({
-      posts: [newPost, ...state.posts],
-      total: state.total + 1,
-    }));
-    if (get().loading) void get().fetchFeed();
-    if (data.attachments?.some((att) => att.new_learning)) {
-      void useLearningsStore.getState().fetchLearnings();
-      void useXpDataStore.getState().fetchXpData();
-    }
+  addPost: (data) => {
+    const entry = { post: draftPost(crypto.randomUUID(), data), data, failed: false };
+    set((state) => ({ outbox: [entry, ...state.outbox] }));
+    return sendPost(entry);
   },
+
+  retryPost: async (id) => {
+    const entry = get().outbox.find((item) => item.post.id === id);
+    if (entry?.failed) await sendPost(entry);
+  },
+
+  discardPost: (id) =>
+    set((state) => ({ outbox: state.outbox.filter((entry) => entry.post.id !== id) })),
 
   toggleReaction: async (postId, reaction) => {
     if (reactingPosts.has(postId)) return;
@@ -336,33 +343,35 @@ export const useSocialFeedStore = create<SocialFeedState>((set, get) => ({
   },
 
   deletePost: async (postId) => {
-    const index = get().posts.findIndex((p) => p.id === postId);
-    const target = index === -1 ? undefined : get().posts[index];
-    if (target) {
-      set((state) => ({
-        posts: state.posts.filter((p) => p.id !== postId),
-        total: Math.max(0, state.total - 1),
-      }));
-    }
+    const { posts, userPosts } = get();
+    const remove = (list: FeedPost[]) => list.filter((p) => p.id !== postId);
+    set((state) => ({
+      posts: remove(posts),
+      total: Math.max(0, state.total - (posts.length - remove(posts).length)),
+      userPosts: remove(userPosts),
+      userPostsTotal: Math.max(
+        0,
+        state.userPostsTotal - (userPosts.length - remove(userPosts).length),
+      ),
+    }));
     try {
       await deletePostApi(postId);
       set((state) => ({
         currentPost: state.currentPost?.id === postId ? null : state.currentPost,
-        userPosts: state.userPosts.filter((p) => p.id !== postId),
       }));
       if (get().loading) void get().fetchFeed();
-      return true;
     } catch (err: unknown) {
-      if (target) {
-        set((state) => {
-          if (state.posts.some((p) => p.id === postId)) return state;
-          const posts = [...state.posts];
-          posts.splice(Math.min(index, posts.length), 0, target);
-          return { posts, total: state.total + 1 };
-        });
-      }
+      set((state) => {
+        const feed = restorePost(state.posts, posts, postId);
+        const own = restorePost(state.userPosts, userPosts, postId);
+        return {
+          posts: feed,
+          total: state.total + feed.length - state.posts.length,
+          userPosts: own,
+          userPostsTotal: state.userPostsTotal + own.length - state.userPosts.length,
+        };
+      });
       notifyError(getApiError(err, "Could not delete post"));
-      return false;
     }
   },
 
@@ -425,6 +434,7 @@ export const useSocialFeedStore = create<SocialFeedState>((set, get) => ({
     bookmarkingPosts.clear();
     set({
       posts: [],
+      outbox: [],
       currentPost: null,
       currentPostFailure: null,
       userPosts: [],
@@ -439,6 +449,49 @@ export const useSocialFeedStore = create<SocialFeedState>((set, get) => ({
     });
   },
 }));
+
+async function sendPost({ post: { id }, data }: OutboxPost): Promise<void> {
+  const { getState: get, setState: set } = useSocialFeedStore;
+  const setFailed = (failed: boolean) =>
+    set((state) => ({
+      outbox: state.outbox.map((entry) => (entry.post.id === id ? { ...entry, failed } : entry)),
+    }));
+  setFailed(false);
+  let newPost: FeedPost;
+  try {
+    newPost = await createPostApi(data);
+  } catch (err: unknown) {
+    if (!get().outbox.some((entry) => entry.post.id === id)) return;
+    setFailed(true);
+    notifyError(getApiError(err, "Could not post"));
+    return;
+  }
+  const attachmentCount = data.attachments?.length ?? 0;
+  track("post_created", {
+    has_attachment: attachmentCount > 0,
+    attachment_count: attachmentCount,
+    today_count: data.todayCount ?? 0,
+    has_details: data.content.length > 0,
+    publishing_type: publishingTypeProp(data.publishingType),
+  });
+  data.attachments?.forEach((att) => {
+    if (att.new_learning) track("learning_created", { source: "post" });
+  });
+  if (!get().outbox.some((entry) => entry.post.id === id)) return;
+  set((state) => {
+    const listed = state.posts.some((p) => p.id === newPost.id);
+    return {
+      outbox: state.outbox.filter((entry) => entry.post.id !== id),
+      posts: listed ? state.posts : [newPost, ...state.posts],
+      total: listed ? state.total : state.total + 1,
+    };
+  });
+  if (get().loading) void get().fetchFeed();
+  if (data.attachments?.some((att) => att.new_learning)) {
+    void useLearningsStore.getState().fetchLearnings();
+    void useXpDataStore.getState().fetchXpData();
+  }
+}
 
 registerUserScopedReset(() => useSocialFeedStore.getState().clearFeed());
 

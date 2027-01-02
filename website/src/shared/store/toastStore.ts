@@ -1,10 +1,16 @@
 import type { ReactNode } from "react";
 import { create } from "zustand";
 
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 interface ToastItem {
   id: string;
   icon?: ReactNode;
   text: string;
+  action?: ToastAction;
 }
 
 interface ToastState {
@@ -14,14 +20,15 @@ interface ToastState {
 }
 
 export const TOAST_DURATION_MS = 2500;
+export const ACTION_TOAST_DURATION_MS = 6000;
 let counter = 0;
 
 export const useToastStore = create<ToastState>((set, get) => ({
   toasts: [],
   push: (toast) => {
-    const duplicate = toast.icon
+    const duplicate = toast.icon || toast.action
       ? undefined
-      : get().toasts.find((t) => !t.icon && t.text === toast.text);
+      : get().toasts.find((t) => !t.icon && !t.action && t.text === toast.text);
     if (duplicate) return duplicate.id;
     counter += 1;
     const id = `toast-${Date.now()}-${counter}`;

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:upfler_mobile/core/analytics/replay_mask.dart';
+import 'package:upfler_mobile/core/api/api_error.dart';
 import 'package:upfler_mobile/core/session/session_controller.dart';
 import 'package:upfler_mobile/features/avatar/widgets/user_avatar.dart';
 import 'package:upfler_mobile/features/moderation/models/report_target.dart';
@@ -25,6 +26,7 @@ import 'package:upfler_mobile/shared/widgets/ui_confirm_dialog.dart';
 import 'package:upfler_mobile/shared/widgets/ui_copy_action.dart';
 import 'package:upfler_mobile/shared/widgets/ui_publishing_badge.dart';
 import 'package:upfler_mobile/shared/widgets/ui_text.dart';
+import 'package:upfler_mobile/shared/widgets/ui_toast.dart';
 import 'package:upfler_mobile/shared/layout/tab_paths.dart';
 
 class FeedPostCard extends ConsumerWidget {
@@ -104,20 +106,21 @@ class FeedPostCard extends ConsumerWidget {
                                   ),
                                 ),
                               ),
-                              Tooltip(
-                                message:
-                                    'Level ${post.author.level} '
-                                    '(${post.author.tierName})',
-                                child: UiBadge(
-                                  label: '${post.author.level}',
-                                  size: UiBadgeSize.xs,
-                                  icon: FaIcon(
-                                    FontAwesomeIcons.bolt,
-                                    size: UiIconSize.xs,
-                                    color: ui.accent,
+                              if (post.author.level > 0)
+                                Tooltip(
+                                  message:
+                                      'Level ${post.author.level} '
+                                      '(${post.author.tierName})',
+                                  child: UiBadge(
+                                    label: '${post.author.level}',
+                                    size: UiBadgeSize.xs,
+                                    icon: FaIcon(
+                                      FontAwesomeIcons.bolt,
+                                      size: UiIconSize.xs,
+                                      color: ui.accent,
+                                    ),
                                   ),
                                 ),
-                              ),
                             ],
                           ),
                           Row(
@@ -357,10 +360,15 @@ class FeedPostCard extends ConsumerWidget {
       destructive: true,
     );
     if (!confirmed || !context.mounted) return;
-    await runSocialAction(context, () async {
-      await ref.read(socialFeedProvider.notifier).deletePost(post.id);
-      onRemoved?.call();
-    }, failure: 'Could not delete post');
+    final toast = UiToast.of(context);
+    final deleting = ref.read(socialFeedProvider.notifier).deletePost(post.id);
+    onRemoved?.call();
+    try {
+      await deleting;
+    } catch (error) {
+      if (isCancelled(error)) return;
+      toast.push(text: apiErrorMessage(error, 'Could not delete post'));
+    }
   }
 }
 

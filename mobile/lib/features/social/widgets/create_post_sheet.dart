@@ -18,10 +18,10 @@ import 'package:upfler_mobile/shared/widgets/ui_button.dart';
 import 'package:upfler_mobile/shared/widgets/ui_input.dart';
 import 'package:upfler_mobile/shared/widgets/ui_segmented_toggle.dart';
 import 'package:upfler_mobile/shared/widgets/ui_sheet.dart';
-import 'package:upfler_mobile/shared/widgets/ui_text.dart';
+import 'package:upfler_mobile/shared/widgets/ui_toast.dart';
 
-Future<bool?> showCreatePostSheet(BuildContext context) {
-  return showUiSheet<bool>(
+Future<void> showCreatePostSheet(BuildContext context) {
+  return showUiSheet<void>(
     context,
     title: 'New post',
     scrolls: false,
@@ -45,8 +45,6 @@ class _CreatePostFormState extends ConsumerState<CreatePostForm> {
   final List<ComposerItem> _added = [];
   bool _detailsOpen = false;
   bool _searching = false;
-  bool _submitting = false;
-  String? _submitError;
 
   @override
   void initState() {
@@ -84,31 +82,25 @@ class _CreatePostFormState extends ConsumerState<CreatePostForm> {
   }
 
   Future<void> _submit(List<ComposerItem> selected) async {
-    if (_submitting) return;
     final title = _title.text.trim();
-    setState(() {
-      _submitting = true;
-      _submitError = null;
-    });
+    final toast = UiToast.of(context);
+    final notifier = ref.read(socialFeedProvider.notifier);
+    final sending = notifier.addPost(
+      CreatePostRequest(
+        title: title.isEmpty ? null : title,
+        content: _content.text.trim(),
+        publishingType: _audience,
+        attachments: [for (final item in selected) item.request],
+      ),
+      todayCount: selected.where((item) => item.today).length,
+      snapshots: [for (final item in selected) item.snapshot],
+    );
+    Navigator.of(context).pop();
     try {
-      await ref
-          .read(socialFeedProvider.notifier)
-          .addPost(
-            CreatePostRequest(
-              title: title.isEmpty ? null : title,
-              content: _content.text.trim(),
-              publishingType: _audience,
-              attachments: [for (final item in selected) item.request],
-            ),
-            todayCount: selected.where((item) => item.today).length,
-          );
-      if (mounted) Navigator.of(context).pop(true);
+      await sending;
     } catch (error) {
-      if (!mounted || isCancelled(error)) return;
-      setState(() {
-        _submitting = false;
-        _submitError = apiErrorMessage(error, 'Could not post. Try again.');
-      });
+      if (isCancelled(error)) return;
+      toast.push(text: apiErrorMessage(error, 'Could not post'));
     }
   }
 
@@ -214,8 +206,6 @@ class _CreatePostFormState extends ConsumerState<CreatePostForm> {
               ),
           ],
         ),
-        if (_submitError case final error?)
-          UiText(error, size: UiTextSize.xs, color: context.ui.danger),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -258,14 +248,12 @@ class _CreatePostFormState extends ConsumerState<CreatePostForm> {
               builder: (context, _) => UiButton(
                 label: 'Post',
                 size: UiButtonSize.sm,
-                loading: _submitting,
                 onPressed:
-                    !_submitting &&
-                        canPublishPost(
-                          title: _title.text,
-                          content: _content.text,
-                          attachmentCount: selected.length,
-                        )
+                    canPublishPost(
+                      title: _title.text,
+                      content: _content.text,
+                      attachmentCount: selected.length,
+                    )
                     ? () => _submit(selected)
                     : null,
               ),

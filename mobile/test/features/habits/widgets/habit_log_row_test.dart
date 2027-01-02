@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:upfler_mobile/features/habits/models/habit_enums.dart';
 import 'package:upfler_mobile/features/habits/models/habit_log.dart';
 import 'package:upfler_mobile/features/habits/widgets/habit_log_row.dart';
-import 'package:upfler_mobile/shared/widgets/ui_button.dart';
 
 import '../../../shared/widgets/widget_test_host.dart';
 
@@ -21,13 +20,7 @@ void main() {
     testWidgets('shows date, value and note in $brightness', (tester) async {
       await tester.pumpWidget(
         themedWidgetTestHost(
-          HabitLogRow(
-            log: _log,
-            unit: 'pages',
-            deleting: false,
-            disabled: false,
-            onDelete: () {},
-          ),
+          HabitLogRow(log: _log, unit: 'pages', onDelete: () {}),
           brightness: brightness,
         ),
       );
@@ -38,37 +31,14 @@ void main() {
     });
   }
 
-  testWidgets('delete button fires once and is blocked when disabled', (
-    tester,
-  ) async {
+  testWidgets('delete button fires once', (tester) async {
     var deletes = 0;
     await tester.pumpWidget(
       themedWidgetTestHost(
-        HabitLogRow(
-          log: _log,
-          unit: '',
-          deleting: false,
-          disabled: false,
-          onDelete: () => deletes++,
-        ),
+        HabitLogRow(log: _log, unit: '', onDelete: () => deletes++),
       ),
     );
     await tester.tap(find.bySemanticsLabel('Delete log'));
     expect(deletes, 1);
-
-    await tester.pumpWidget(
-      themedWidgetTestHost(
-        HabitLogRow(
-          log: _log,
-          unit: '',
-          deleting: false,
-          disabled: true,
-          onDelete: () => deletes++,
-        ),
-      ),
-    );
-    await tester.tap(find.bySemanticsLabel('Delete log'));
-    expect(deletes, 1);
-    expect(find.byType(UiButton), findsOneWidget);
   });
 }

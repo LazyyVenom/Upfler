@@ -12,6 +12,7 @@ export type UserHabitProgress = {
   min_value: number;
   target_type: TargetTypeApi;
   publishing_type: PublishingType | null;
+  saving?: boolean;
 };
 
 export type TemplateData = {

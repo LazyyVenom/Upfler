@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import { track } from "@/lib/analytics";
 import type { HabitTemplateDetails } from "../services/habitsApi";
 import { useUserHabitDataStore } from "../store/userHabitProgressStore";
+import { removeHabitNow, saveHabitNow } from "../utils/habitActions";
 import { Button } from "@/shared/components/Button";
 import Modal from "@/shared/components/Modal/Modal";
 import { PublishingType } from "@/shared/types/publishing_types";
@@ -63,8 +64,6 @@ export const HabitDetailMainSection: React.FC<HabitDetailMainSectionProps> = ({
   onTemplateDeleted,
 }) => {
   const userHabits = useUserHabitDataStore((s) => s.user_habits);
-  const removeHabitFromStore = useUserHabitDataStore((s) => s.removeHabit);
-  const saveHabit = useUserHabitDataStore((s) => s.saveHabit);
   const activeUserHabit = userHabits.find((h) => h.template_id === template.id);
   const unitSuffix = template.unit_abbreviation ? ` (${template.unit_abbreviation})` : "";
   const unitText = unitDisplay(template.unit_name, template.unit_abbreviation);
@@ -76,8 +75,6 @@ export const HabitDetailMainSection: React.FC<HabitDetailMainSectionProps> = ({
   const [isLogging, setIsLogging] = useState(false);
 
   const [showRemoveModal, setShowRemoveModal] = useState(false);
-  const [isRemoving, setIsRemoving] = useState(false);
-  const [removeError, setRemoveError] = useState<string | null>(null);
   const removeItems: ActionMenuItem[] = activeUserHabit
     ? [
         {
@@ -95,7 +92,7 @@ export const HabitDetailMainSection: React.FC<HabitDetailMainSectionProps> = ({
   const [statsAttempt, setStatsAttempt] = useState(0);
 
   React.useEffect(() => {
-    if (!activeUserHabit || !template.id) return;
+    if (!activeUserHabit || activeUserHabit.saving || !template.id) return;
     let isCancelled = false;
     fetchHabitStats(template.id)
       .then((data) => {
@@ -113,35 +110,31 @@ export const HabitDetailMainSection: React.FC<HabitDetailMainSectionProps> = ({
     };
   }, [activeUserHabit, template.id, statsAttempt]);
 
-  const submitTarget = (values: HabitTargetValues) =>
-    saveHabit({
-      template_id: template.id,
-      target_value: values.targetValue,
-      target_type: values.targetType,
-      publishing_type: values.publishingType,
-    });
+  const submitTarget = (values: HabitTargetValues, onSaved?: () => void) =>
+    saveHabitNow(
+      {
+        template_id: template.id,
+        target_value: values.targetValue,
+        target_type: values.targetType,
+        publishing_type: values.publishingType,
+      },
+      template,
+      onSaved,
+    );
 
-  const handleAdopt = async (values: HabitTargetValues) => {
-    await submitTarget(values);
-    track("habit_adopted", { template_id: template.id, source: "detail" });
-  };
+  const handleAdopt = (values: HabitTargetValues) =>
+    submitTarget(values, () =>
+      track("habit_adopted", { template_id: template.id, source: "detail" }),
+    );
 
-  const handleEdit = async (values: HabitTargetValues) => {
-    await submitTarget(values);
+  const handleEdit = (values: HabitTargetValues) => {
     setIsEditing(false);
+    submitTarget(values);
   };
 
-  const handleRemoveHabit = async () => {
-    try {
-      setIsRemoving(true);
-      setRemoveError(null);
-      await removeHabitFromStore(template.id);
-      setShowRemoveModal(false);
-    } catch (err: unknown) {
-      setRemoveError(err instanceof Error ? err.message : "Failed to remove habit");
-    } finally {
-      setIsRemoving(false);
-    }
+  const handleRemoveHabit = () => {
+    setShowRemoveModal(false);
+    removeHabitNow(template.id);
   };
 
   return (
@@ -166,10 +159,6 @@ export const HabitDetailMainSection: React.FC<HabitDetailMainSectionProps> = ({
               Its logs and streak will be deleted. You can add it again later.
             </p>
 
-            {removeError && (
-              <p className="text-xs text-ui-danger">{removeError}</p>
-            )}
-
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-ui-border">
               <Button
                 type="button"
@@ -183,7 +172,6 @@ export const HabitDetailMainSection: React.FC<HabitDetailMainSectionProps> = ({
                 type="button"
                 variant="danger"
                 size="sm"
-                isLoading={isRemoving}
                 onClick={handleRemoveHabit}
               >
                 Remove

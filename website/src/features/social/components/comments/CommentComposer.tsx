@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { FiArrowUp, FiX } from "react-icons/fi";
 import { MentionTextarea } from "@/shared/components/MentionTextarea";
@@ -14,7 +14,7 @@ interface CommentComposerProps {
   onContentChange: (content: string) => void;
   replyTo: PostComment | null;
   onCancelReply: () => void;
-  onSubmit: (content: string) => Promise<void>;
+  onSubmit: (content: string) => void;
 }
 
 export function CommentComposer({
@@ -26,8 +26,7 @@ export function CommentComposer({
   onSubmit,
 }: CommentComposerProps) {
   const location = useLocation();
-  const [sending, setSending] = useState(false);
-  const canSend = content.trim().length > 0 && !sending;
+  const canSend = content.trim().length > 0;
 
   useEffect(() => {
     if (!replyTo) return;
@@ -36,11 +35,8 @@ export function CommentComposer({
     input?.scrollIntoView({ block: "nearest" });
   }, [replyTo]);
 
-  const submit = async () => {
-    if (!canSend) return;
-    setSending(true);
-    await onSubmit(content.trim());
-    setSending(false);
+  const submit = () => {
+    if (canSend) onSubmit(content.trim());
   };
 
   return (
@@ -70,7 +66,7 @@ export function CommentComposer({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void submit();
+            submit();
           }}
           className="flex items-end gap-2"
         >
@@ -79,7 +75,7 @@ export function CommentComposer({
             rows={1}
             value={content}
             onChange={onContentChange}
-            onSubmit={() => void submit()}
+            onSubmit={submit}
             onKeyDown={(e) => {
               if (e.key === "Escape" && replyTo) onCancelReply();
             }}

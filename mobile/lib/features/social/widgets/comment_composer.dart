@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:upfler_mobile/core/api/api_error.dart';
 import 'package:upfler_mobile/core/session/session_controller.dart';
 import 'package:upfler_mobile/features/social/models/post_comment.dart';
 import 'package:upfler_mobile/features/social/models/post_text.dart';
@@ -11,6 +12,7 @@ import 'package:upfler_mobile/shared/theme/ui.dart';
 import 'package:upfler_mobile/shared/widgets/ui_button.dart';
 import 'package:upfler_mobile/shared/widgets/ui_input.dart';
 import 'package:upfler_mobile/shared/widgets/ui_text.dart';
+import 'package:upfler_mobile/shared/widgets/ui_toast.dart';
 
 const commentMaxLength = 2000;
 
@@ -29,7 +31,6 @@ class CommentComposer extends ConsumerStatefulWidget {
 class _CommentComposerState extends ConsumerState<CommentComposer> {
   final _controller = TextEditingController();
   final _ownFocus = FocusNode();
-  bool _sending = false;
 
   FocusNode get _focus => widget.focusNode ?? _ownFocus;
 
@@ -42,13 +43,30 @@ class _CommentComposerState extends ConsumerState<CommentComposer> {
 
   Future<void> _send() async {
     final content = _controller.text.trim();
-    if (_sending || content.isEmpty) return;
-    setState(() => _sending = true);
-    await runSocialAction(context, () async {
-      await ref.read(postCommentsProvider(widget.postId).notifier).add(content);
-      if (mounted) _controller.clear();
-    }, failure: 'Could not post comment');
-    if (mounted) setState(() => _sending = false);
+    if (content.isEmpty) return;
+    final toast = UiToast.of(context);
+    final notifier = ref.read(postCommentsProvider(widget.postId).notifier);
+    _controller.clear();
+    try {
+      await notifier.add(content);
+    } catch (error) {
+      if (isCancelled(error)) return;
+      if (mounted) _restore(content);
+      toast.push(text: apiErrorMessage(error, 'Could not post comment'));
+    }
+  }
+
+  void _restore(String content) {
+    final replyTo = ref.read(postCommentsProvider(widget.postId)).replyTo;
+    final current = _controller.text;
+    final untouched =
+        !hasPostText(current) ||
+        (replyTo != null && current == _handle(replyTo));
+    final text = untouched ? content : '$content\n$current';
+    _controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
   }
 
   void _onReplyChanged(PostComment? previous, PostComment? next) {
@@ -134,7 +152,6 @@ class _CommentComposerState extends ConsumerState<CommentComposer> {
                     maxLength: commentMaxLength,
                     size: UiInputSize.sm,
                     suggestionsAbove: true,
-                    enabled: !_sending,
                   ),
                 ),
                 ValueListenableBuilder<TextEditingValue>(
@@ -147,7 +164,6 @@ class _CommentComposerState extends ConsumerState<CommentComposer> {
                     ),
                     semanticLabel: 'Post comment',
                     size: UiButtonSize.sm,
-                    loading: _sending,
                     onPressed: hasPostText(value.text) ? _send : null,
                   ),
                 ),

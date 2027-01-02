@@ -9,6 +9,7 @@ import 'package:upfler_mobile/features/profile/models/user_me.dart';
 import 'package:upfler_mobile/shared/theme/theme_controller.dart';
 import 'package:upfler_mobile/shared/theme/accents.dart';
 import 'package:upfler_mobile/shared/utils/clock.dart';
+import 'package:upfler_mobile/shared/widgets/ui_toast.dart';
 
 import '../../../support/settle.dart';
 import '../../../support/fake_responder_adapter.dart';
@@ -140,6 +141,7 @@ Future<void> _pumpDetail(
       child: MaterialApp.router(
         theme: themeFor(Brightness.light, AccentId.indigo),
         routerConfig: router,
+        builder: (context, child) => UiToastHost(child: child!),
       ),
     ),
   );

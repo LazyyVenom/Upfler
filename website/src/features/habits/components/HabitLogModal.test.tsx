@@ -14,6 +14,7 @@ vi.mock("@/features/gamification/store/rewardStore", () => ({
   announceRewardsAndSyncXp: vi.fn(),
 }));
 
+import { useToastStore } from "@/shared/store/toastStore";
 import { useUserHabitDataStore } from "@/features/habits/store/userHabitProgressStore";
 import HabitLogModal from "./HabitLogModal";
 
@@ -42,7 +43,8 @@ beforeEach(() => {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  useUserHabitDataStore.setState({ fetchUserHabit });
+  useUserHabitDataStore.setState({ fetchUserHabit, user_habits: [habit] });
+  useToastStore.setState({ toasts: [] });
   postHabitLog.mockReset().mockResolvedValue({ rewards: null });
   fetchUserHabit.mockClear();
   onClose.mockClear();
@@ -62,6 +64,14 @@ async function submit(h: UserHabitProgress) {
   });
 }
 
+const progress = () => useUserHabitDataStore.getState().user_habits[0].value;
+const type = (text: string) =>
+  act(async () => {
+    const input = document.querySelector<HTMLInputElement>('input[type="number"]')!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
 describe("HabitLogModal", () => {
   it("sets today's value for a daily habit and refreshes", async () => {
     await submit(habit);
@@ -78,10 +88,36 @@ describe("HabitLogModal", () => {
     expect(document.body.textContent).toContain("Please enter a valid number.");
   });
 
-  it("stays open with the error when logging fails", async () => {
-    postHabitLog.mockRejectedValue(new Error("nope"));
+  it("fills progress and closes before the server answers", async () => {
+    postHabitLog.mockReturnValue(new Promise(() => {}));
+    const weekly: UserHabitProgress = { ...habit, target_type: "WEEKLY" };
+    await act(async () => root.render(<HabitLogModal habit={weekly} onClose={onClose} />));
+    await type("3");
+    await submit(weekly);
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(progress()).toBe(5);
+  });
+
+  it("puts progress back when saving fails and can try again", async () => {
+    postHabitLog.mockRejectedValueOnce(new Error("nope"));
+    await act(async () => root.render(<HabitLogModal habit={habit} onClose={onClose} />));
+    await type("5");
     await submit(habit);
-    expect(onClose).not.toHaveBeenCalled();
-    expect(document.querySelector("[role=dialog] .text-ui-danger")).not.toBeNull();
+    expect(progress()).toBe(2);
+    const [toast] = useToastStore.getState().toasts;
+    expect(toast.action?.label).toBe("Try again");
+
+    await act(async () => toast.action?.onClick());
+    expect(progress()).toBe(5);
+    const [first, second] = postHabitLog.mock.calls.map(([payload]) => payload);
+    expect(second).toEqual(first);
+    expect(first.client_request_id).toBeTruthy();
+  });
+
+  it("does not accept a daily value below zero", async () => {
+    await act(async () => root.render(<HabitLogModal habit={habit} onClose={onClose} />));
+    await type("-1");
+    await submit(habit);
+    expect(postHabitLog).not.toHaveBeenCalled();
   });
 });

@@ -10,6 +10,7 @@ import 'ui_pressable.dart';
 import 'ui_text.dart';
 
 const _toastDuration = Duration(milliseconds: 2500);
+const _retryDuration = Duration(seconds: 6);
 const _swipeDismissDistance = 32.0;
 const _swipeDismissVelocity = 500.0;
 
@@ -137,6 +138,13 @@ class UiToast {
     final scope = context.getInheritedWidgetOfExactType<_UiToastScope>();
     return scope == null ? null : UiToast._(scope.state);
   }
+
+  void pushRetry({required String text, required VoidCallback onRetry}) => push(
+    text: text,
+    actionLabel: 'Try again',
+    onAction: onRetry,
+    duration: _retryDuration,
+  );
 
   void push({
     required String text,

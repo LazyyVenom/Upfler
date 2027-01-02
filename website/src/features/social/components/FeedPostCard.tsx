@@ -60,14 +60,11 @@ function FeedPostCardView({
   const toggleBookmark = useSocialFeedStore((s) => s.toggleBookmark);
   const saved = post.isBookmarked;
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
 
-  const handleDelete = async () => {
-    setDeleting(true);
-    const deleted = await deletePost(post.id);
-    setDeleting(false);
+  const handleDelete = () => {
     setConfirmingDelete(false);
-    if (deleted) onDeleted?.();
+    void deletePost(post.id);
+    onDeleted?.();
   };
 
   const handleReact = (type: ReactionType) => {
@@ -295,8 +292,7 @@ function FeedPostCardView({
         <ConfirmDialog
           title="Delete this post?"
           confirmLabel="Delete"
-          busy={deleting}
-          onConfirm={() => void handleDelete()}
+          onConfirm={handleDelete}
           onClose={() => setConfirmingDelete(false)}
         />
       )}

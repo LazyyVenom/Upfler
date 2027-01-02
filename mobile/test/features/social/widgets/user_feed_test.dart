@@ -7,6 +7,8 @@ import '../../../support/account_switch.dart';
 import '../../../support/fake_responder_adapter.dart';
 import '../support/social_test_support.dart';
 
+import 'package:upfler_mobile/features/social/models/create_post_request.dart';
+import 'package:upfler_mobile/features/social/providers/social_feed_provider.dart';
 import 'package:upfler_mobile/shared/widgets/ui_skeletons.dart';
 
 Iterable<RecordedRequest> _feedRequests(FakeResponderAdapter adapter) =>
@@ -102,5 +104,42 @@ void main() {
 
     expect(calls, 2);
     expect(find.text('Back online'), findsOneWidget);
+  });
+
+  testWidgets('a failed post stays in the feed until it is sent', (
+    tester,
+  ) async {
+    useTallSurface(tester);
+    var down = true;
+    final adapter = FakeResponderAdapter((options) {
+      if (options.method != 'POST') return (200, pageJson(<Object>[]));
+      if (down) return (500, {'detail': 'Server down'});
+      return (201, postJson(id: 'new', content: 'Fresh'));
+    });
+    await pumpSocialApp(
+      tester,
+      adapter: adapter,
+      routes: [
+        GoRoute(path: '/', builder: (context, state) => const FeedTestPage()),
+      ],
+    );
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(FeedTestPage)),
+    );
+    container
+        .read(socialFeedProvider.notifier)
+        .addPost(const CreatePostRequest(content: 'Fresh'))
+        .ignore();
+    await tester.pumpAndSettle();
+    expect(find.text('Fresh'), findsOneWidget);
+    expect(find.text('Not posted'), findsOneWidget);
+    expect(find.text('No posts yet'), findsNothing);
+
+    down = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fresh'), findsOneWidget);
+    expect(find.text('Not posted'), findsNothing);
   });
 }

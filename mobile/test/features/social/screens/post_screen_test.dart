@@ -252,6 +252,37 @@ void main() {
       expect(find.text('No comments yet'), findsNothing);
     });
 
+    testWidgets('a comment that fails goes back in the box', (tester) async {
+      final respond = _responder();
+      useTallSurface(tester);
+      await pumpSocialApp(
+        tester,
+        location: '/p/post-1',
+        routes: socialRoutes,
+        adapter: FakeResponderAdapter((options) {
+          final isComment = options.path == '/social/posts/post-1/comments';
+          if (isComment && options.method == 'POST') {
+            return (500, {'detail': 'Server down'});
+          }
+          return respond(options);
+        }),
+      );
+      await tester.pumpAndSettle();
+
+      final input = find.descendant(
+        of: find.byKey(const ValueKey('comment-input')),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(input, 'Nice');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('comment-send')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Server down'), findsOneWidget);
+      expect(find.text('No comments yet'), findsOneWidget);
+      expect(tester.widget<TextField>(input).controller?.text, 'Nice');
+    });
+
     testWidgets('delete shows only when allowed and removes the comment', (
       tester,
     ) async {

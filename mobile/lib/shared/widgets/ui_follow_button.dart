@@ -29,13 +29,13 @@ class UiFollowButton extends StatefulWidget {
 }
 
 class _UiFollowButtonState extends State<UiFollowButton> {
-  bool _loading = false;
+  bool _busy = false;
 
   Future<void> _handleTap() async {
-    if (_loading || widget.onToggle == null) {
+    if (_busy || widget.onToggle == null) {
       return;
     }
-    setState(() => _loading = true);
+    _busy = true;
     try {
       await widget.onToggle!();
     } catch (error) {
@@ -43,9 +43,7 @@ class _UiFollowButtonState extends State<UiFollowButton> {
       if (onError == null) rethrow;
       onError(error);
     } finally {
-      if (mounted) {
-        setState(() => _loading = false);
-      }
+      _busy = false;
     }
   }
 
@@ -70,7 +68,6 @@ class _UiFollowButtonState extends State<UiFollowButton> {
               ? UiButtonVariant.outline
               : UiButtonVariant.secondary,
           size: size,
-          loading: _loading,
           fullWidth: true,
           foregroundColor: following ? ui.textMuted : ui.text,
           leftIcon: FaIcon(

@@ -13,15 +13,11 @@ class HabitLogRow extends StatelessWidget {
     super.key,
     required this.log,
     required this.unit,
-    required this.deleting,
-    required this.disabled,
     required this.onDelete,
   });
 
   final HabitLogListItem log;
   final String unit;
-  final bool deleting;
-  final bool disabled;
   final VoidCallback onDelete;
 
   @override
@@ -62,9 +58,8 @@ class HabitLogRow extends StatelessWidget {
             iconOnly: true,
             variant: UiButtonVariant.ghost,
             size: UiButtonSize.xs,
-            loading: deleting,
             leftIcon: const FaIcon(FontAwesomeIcons.trash, size: UiIconSize.xs),
-            onPressed: disabled || deleting ? null : onDelete,
+            onPressed: onDelete,
             semanticLabel: 'Delete log',
           ),
         ],

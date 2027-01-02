@@ -9,7 +9,7 @@ import 'package:upfler_mobile/shared/theme/ui.dart';
 import 'package:upfler_mobile/shared/widgets/ui_skeleton.dart';
 import 'package:upfler_mobile/shared/widgets/ui_toast.dart';
 
-class HabitHistoryLogList extends ConsumerStatefulWidget {
+class HabitHistoryLogList extends ConsumerWidget {
   const HabitHistoryLogList({
     super.key,
     required this.templateId,
@@ -19,40 +19,21 @@ class HabitHistoryLogList extends ConsumerStatefulWidget {
   final String templateId;
   final String? unitAbbreviation;
 
-  @override
-  ConsumerState<HabitHistoryLogList> createState() =>
-      _HabitHistoryLogListState();
-}
-
-class _HabitHistoryLogListState extends ConsumerState<HabitHistoryLogList> {
-  String? _deletingId;
-
-  Future<void> _delete(String logId) async {
-    if (_deletingId != null) {
-      return;
-    }
-    setState(() => _deletingId = logId);
+  Future<void> _delete(BuildContext context, WidgetRef ref, String id) async {
+    final toast = UiToast.of(context);
     try {
-      await ref
-          .read(habitLogsProvider(widget.templateId).notifier)
-          .remove(logId);
+      await ref.read(habitLogsProvider(templateId).notifier).remove(id);
     } on Object catch (error) {
-      if (mounted && !isCancelled(error)) {
-        UiToast.of(context)
-            .push(text: apiErrorMessage(error, 'Failed to delete log'));
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _deletingId = null);
-      }
+      if (isCancelled(error)) return;
+      toast.push(text: apiErrorMessage(error, 'Failed to delete log'));
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final provider = habitLogsProvider(widget.templateId);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final provider = habitLogsProvider(templateId);
     final logs = ref.watch(provider);
-    final unit = widget.unitAbbreviation ?? '';
+    final unit = unitAbbreviation ?? '';
     return logs.when(
       loading: () => const UiSkeleton(height: UiSpace.s12),
       error: (error, _) => UiFailureInline(
@@ -64,11 +45,10 @@ class _HabitHistoryLogListState extends ConsumerState<HabitHistoryLogList> {
           for (final (index, log) in items.indexed) ...[
             if (index > 0) const UiDivider(),
             HabitLogRow(
+              key: ValueKey(log.id),
               log: log,
               unit: unit,
-              deleting: _deletingId == log.id,
-              disabled: _deletingId != null,
-              onDelete: () => _delete(log.id),
+              onDelete: () => _delete(context, ref, log.id),
             ),
           ],
         ],

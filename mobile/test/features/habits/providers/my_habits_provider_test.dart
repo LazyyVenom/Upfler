@@ -10,7 +10,9 @@ import 'package:upfler_mobile/core/session/session_controller.dart';
 import 'package:upfler_mobile/features/habits/models/habit_enums.dart';
 import 'package:upfler_mobile/features/habits/models/habit_log.dart';
 import 'package:upfler_mobile/features/habits/models/take_habit_request.dart';
+import 'package:upfler_mobile/features/habits/models/user_habit.dart';
 import 'package:upfler_mobile/features/habits/providers/my_habits_provider.dart';
+import 'package:upfler_mobile/shared/utils/dates.dart';
 
 import '../../../support/fake_analytics.dart';
 import '../../../support/fake_responder_adapter.dart';
@@ -174,6 +176,7 @@ void main() {
             targetType: TargetType.weekly,
             publishingType: PublishingType.friends,
           ),
+          name: 'Habit',
         );
 
     final post = adapter.requests.firstWhere((r) => r.method == 'POST');
@@ -322,11 +325,13 @@ void main() {
 
     await notifier.take(
       const TakeHabitRequest(templateId: 't-water', targetValue: 10),
+      name: 'Habit',
     );
     expect(analytics.events, isEmpty);
 
     await notifier.take(
       const TakeHabitRequest(templateId: 't-tea', targetValue: 1),
+      name: 'Habit',
     );
     expect(analytics.events.single.name, AnalyticsEvents.habitAdopted);
     expect(analytics.events.single.properties, {'template_id': 't-tea'});
@@ -334,6 +339,7 @@ void main() {
     await notifier.take(
       const TakeHabitRequest(templateId: 't-run', targetValue: 1),
       source: HabitAdoptSources.feed,
+      name: 'Habit',
     );
     expect(analytics.events.last.properties, {
       'template_id': 't-run',
@@ -377,5 +383,96 @@ void main() {
     );
 
     expect(analytics.events, isEmpty);
+  });
+
+  group('changes show at once and go back on failure', () {
+    late Completer<(int, Object?)> reply;
+    late List<Object> server;
+    late ProviderContainer container;
+    late MyHabitsNotifier notifier;
+
+    List<UserHabit> habits() => container.read(myHabitsProvider).value!;
+    double water() => habits().first.value;
+
+    setUp(() async {
+      reply = Completer();
+      server = [_water, _tea];
+      container = await _container(
+        FakeResponderAdapter((options) {
+          if (options.method == 'GET') return (200, server);
+          return reply.future;
+        }),
+      );
+      addTearDown(container.dispose);
+      await container.read(myHabitsProvider.future);
+      notifier = container.read(myHabitsProvider.notifier);
+    });
+
+    Future<void> fails(Future<Object?> action) async {
+      final failure = expectLater(action, throwsA(anything));
+      reply.complete((500, {'detail': 'down'}));
+      await failure;
+    }
+
+    HabitLogCreate log(double value, {LogMode mode = LogMode.set}) =>
+        HabitLogCreate(
+          templateId: 't-water',
+          value: value,
+          date: todayKey('UTC'),
+          mode: mode,
+        );
+
+    test('logging', () async {
+      final logging = notifier.logProgress(log(3, mode: LogMode.increment));
+      expect(water(), 5);
+      await fails(logging);
+      expect(water(), 2);
+    });
+
+    test('logging an earlier day leaves today alone', () async {
+      final logging = notifier.logProgress(log(7).copyWith(date: '2026-01-01'));
+      expect(water(), 2);
+      await fails(logging);
+    });
+
+    test('a failed log keeps newer server values', () async {
+      final logging = notifier.logProgress(log(8));
+      expect(water(), 8);
+      server = [
+        {..._water, 'value': 4},
+        _tea,
+      ];
+      await notifier.refresh();
+      await fails(logging);
+      expect(water(), 4);
+    });
+
+    test('undoing a log', () async {
+      final undoing = notifier.removeLog(
+        'log-1',
+        templateId: 't-water',
+        previousValue: 0,
+      );
+      expect(water(), 0);
+      await fails(undoing);
+      expect(water(), 2);
+    });
+
+    test('adding', () async {
+      final adding = notifier.take(
+        const TakeHabitRequest(templateId: 't-new', targetValue: 3),
+        name: 'New',
+      );
+      expect(habits().last.name, 'New');
+      await fails(adding);
+      expect(habits(), hasLength(2));
+    });
+
+    test('removing', () async {
+      final removing = notifier.remove('t-water');
+      expect(habits().single.templateId, 't-tea');
+      await fails(removing);
+      expect(habits().map((h) => h.templateId), ['t-water', 't-tea']);
+    });
   });
 }

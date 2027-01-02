@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef } from "react";
 import { FaUserPlus, FaUserCheck } from "react-icons/fa";
 import { Button } from "./Button";
 
@@ -15,15 +15,15 @@ export const FollowButton: React.FC<FollowButtonProps> = ({
   onToggle,
   size = "sm",
 }) => {
-  const [loading, setLoading] = useState(false);
+  const busy = useRef(false);
 
   const handleClick = async () => {
-    if (loading) return;
+    if (busy.current) return;
+    busy.current = true;
     try {
-      setLoading(true);
       await onToggle();
     } finally {
-      setLoading(false);
+      busy.current = false;
     }
   };
 
@@ -32,7 +32,6 @@ export const FollowButton: React.FC<FollowButtonProps> = ({
       <Button
         variant="outline"
         size={size === "md" ? "md" : "xs"}
-        isLoading={loading}
         icon={<FaUserCheck size={11} className="text-ui-accent" />}
         onClick={handleClick}
         className="min-w-20 max-sm:min-h-11 text-ui-text-muted hover:text-ui-text"
@@ -46,7 +45,6 @@ export const FollowButton: React.FC<FollowButtonProps> = ({
     <Button
       variant="secondary"
       size={size === "md" ? "md" : "xs"}
-      isLoading={loading}
       icon={<FaUserPlus size={11} className="text-ui-accent" />}
       onClick={handleClick}
       className="min-w-20 max-sm:min-h-11 text-ui-text hover:text-ui-accent hover:border-ui-border-bold"

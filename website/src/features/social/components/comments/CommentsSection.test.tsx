@@ -100,6 +100,51 @@ describe("CommentsSection", () => {
     });
   });
 
+  describe("sending", () => {
+    const input = () => document.querySelector<HTMLTextAreaElement>("#comment-input")!;
+    const send = async (text: string) => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
+          input(),
+          text,
+        );
+        input().dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await click(document.querySelector<HTMLElement>('[aria-label="Post comment"]')!);
+    };
+    const heading = () => container.querySelector("h2")?.textContent;
+
+    beforeEach(() => {
+      useUserDataStore.setState({ username: "demo", first_name: "Demo" });
+      vi.mocked(listComments).mockResolvedValueOnce({ items: [comment("a")], total: 1 });
+    });
+    afterEach(() => useUserDataStore.setState({ username: "", first_name: "" }));
+
+    it("shows the comment before the server answers, then the saved one", async () => {
+      let finish: (saved: PostComment) => void = () => {};
+      vi.mocked(createComment).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+      await render();
+      await send("nice work");
+      expect(container.querySelector('li[aria-busy="true"]')?.textContent).toContain("nice work");
+      expect(input().value).toBe("");
+      expect(heading()).toBe("Comments2");
+
+      await act(async () => finish(comment("saved")));
+      expect(container.querySelector('li[aria-busy="true"]')).toBeNull();
+      expect(container.querySelector("#comment-saved")).not.toBeNull();
+      expect(heading()).toBe("Comments2");
+    });
+
+    it("gives the text back when it fails", async () => {
+      vi.mocked(createComment).mockRejectedValueOnce(new Error("down"));
+      await render();
+      await send("nice work");
+      expect(container.querySelectorAll("li")).toHaveLength(1);
+      expect(input().value).toBe("nice work");
+      expect(heading()).toBe("Comments1");
+    });
+  });
+
   describe("replies", () => {
     beforeEach(() => {
       useUserDataStore.setState({ username: "demo" });
@@ -158,6 +203,20 @@ describe("CommentsSection", () => {
       expect(document.body.textContent).toContain("Its replies will be deleted too.");
       await click(button("Delete"));
       expect(container.querySelector("h2")?.textContent).toBe("Comments1");
+    });
+
+    it("come back with their comment when deleting fails", async () => {
+      vi.mocked(deleteComment).mockRejectedValueOnce(new Error("down"));
+      await render();
+      const order = () => [...container.querySelectorAll("ul > li")].map((li) => li.id);
+      const before = order();
+      await click(
+        document.querySelector<HTMLElement>('#comment-a button[aria-haspopup="menu"]')!,
+      );
+      await click(button("Delete comment"));
+      await click(button("Delete"));
+      expect(order()).toEqual(before);
+      expect(container.querySelector("h2")?.textContent).toBe("Comments4");
     });
   });
 });

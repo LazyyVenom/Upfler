@@ -4,9 +4,11 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:upfler_mobile/shared/widgets/ui_failure.dart';
 import 'package:upfler_mobile/core/session/session_controller.dart';
 import 'package:upfler_mobile/features/social/models/feed_post.dart';
+import 'package:upfler_mobile/features/social/models/outbox_post.dart';
 import 'package:upfler_mobile/features/social/providers/social_feed_provider.dart';
 import 'package:upfler_mobile/features/social/widgets/create_post_sheet.dart';
 import 'package:upfler_mobile/features/social/widgets/feed_post_card.dart';
+import 'package:upfler_mobile/features/social/widgets/outbox_post_card.dart';
 import 'package:upfler_mobile/shared/theme/ui.dart';
 import 'package:upfler_mobile/shared/widgets/ui_empty_state.dart';
 import 'package:upfler_mobile/shared/widgets/ui_skeletons.dart';
@@ -56,6 +58,7 @@ class _UserPostsListState extends ConsumerState<UserPostsList> {
     final state = ref.watch(
       socialFeedProvider.select(
         (s) => (
+          outbox: s.outbox,
           userPostsKey: s.userPostsKey,
           userPosts: s.userPosts,
           userPostsLoading: s.userPostsLoading,
@@ -69,16 +72,19 @@ class _UserPostsListState extends ConsumerState<UserPostsList> {
     final loading = matches && state.userPostsLoading;
     final error = matches ? state.userPostsError : null;
     final mine = ref.watch(currentUsernameProvider) == widget.username;
+    final outbox = mine ? state.outbox : const <OutboxPost>[];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: UiSpace.s3_5,
       children: [
+        for (final entry in outbox)
+          OutboxPostCard(key: ValueKey(entry.id), entry: entry),
         for (final post in visible)
           FeedPostCard(key: ValueKey(post.id), post: post),
         if (loading && visible.isEmpty)
           const UiSkeletonPost()
-        else if (!loading && error == null && visible.isEmpty)
+        else if (!loading && error == null && visible.isEmpty && outbox.isEmpty)
           UiEmptyState(
             message: 'No posts yet',
             icon: FontAwesomeIcons.camera,

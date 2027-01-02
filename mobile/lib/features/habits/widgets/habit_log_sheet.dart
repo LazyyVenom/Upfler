@@ -1,17 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:upfler_mobile/core/analytics/analytics_events.dart';
-import 'package:upfler_mobile/core/api/api_error.dart';
 import 'package:upfler_mobile/core/session/session_controller.dart';
-import 'package:upfler_mobile/features/gamification/providers/reward_announcer.dart';
 import 'package:upfler_mobile/features/habits/models/habit_enums.dart';
 import 'package:upfler_mobile/features/habits/models/habit_log.dart';
 import 'package:upfler_mobile/features/habits/models/user_habit.dart';
-import 'package:upfler_mobile/features/habits/providers/my_habits_provider.dart';
 import 'package:upfler_mobile/features/habits/utils/habit_format.dart';
-import 'package:upfler_mobile/features/habits/utils/habit_log_undo.dart';
+import 'package:upfler_mobile/features/habits/utils/habit_actions.dart';
 import 'package:upfler_mobile/features/habits/widgets/habit_log_list.dart';
 import 'package:upfler_mobile/shared/theme/ui.dart';
 import 'package:upfler_mobile/shared/utils/dates.dart';
@@ -22,7 +21,6 @@ import 'package:upfler_mobile/shared/widgets/ui_input.dart';
 import 'package:upfler_mobile/shared/widgets/ui_pressable.dart';
 import 'package:upfler_mobile/shared/widgets/ui_sheet.dart';
 import 'package:upfler_mobile/shared/widgets/ui_text.dart';
-import 'package:upfler_mobile/shared/widgets/ui_toast.dart';
 
 const habitLogBackfillDays = 30;
 
@@ -63,7 +61,6 @@ class _HabitLogFormState extends ConsumerState<HabitLogForm> {
     text: _prefillFor(_today),
   );
   final TextEditingController _note = TextEditingController();
-  bool _submitting = false;
   String? _error;
 
   bool get _isDaily => widget.habit.targetType == TargetType.daily;
@@ -96,21 +93,17 @@ class _HabitLogFormState extends ConsumerState<HabitLogForm> {
     });
   }
 
-  Future<void> _submit() async {
+  void _submit() {
     final value = double.tryParse(_value.text.trim());
-    if (value == null) {
+    if (value == null || (_isDaily && value < 0)) {
       setState(() => _error = 'Please enter a valid number.');
       return;
     }
     final note = _note.text.trim();
-    setState(() {
-      _error = null;
-      _submitting = true;
-    });
-    final notifier = ref.read(myHabitsProvider.notifier);
-    final toast = widget.quick ? UiToast.of(context) : null;
-    try {
-      final response = await notifier.logProgress(
+    unawaited(
+      logHabitNow(
+        context,
+        widget.habit,
         HabitLogCreate(
           templateId: widget.habit.templateId,
           value: value,
@@ -119,30 +112,10 @@ class _HabitLogFormState extends ConsumerState<HabitLogForm> {
           mode: _isDaily ? LogMode.set : LogMode.increment,
         ),
         source: widget.source,
-      );
-      if (!mounted) {
-        return;
-      }
-      announceRewardsAndSyncXp(context, ref, response.rewards);
-      Navigator.of(context).pop();
-      if (toast != null) {
-        undoHabitLogToast(
-          toast,
-          notifier,
-          response.id,
-          templateId: widget.habit.templateId,
-        );
-      }
-    } on Object catch (error) {
-      if (!mounted || isCancelled(error)) {
-        return;
-      }
-      setState(() => _error = apiErrorMessage(error, 'Failed to log habit.'));
-    } finally {
-      if (mounted) {
-        setState(() => _submitting = false);
-      }
-    }
+        undoable: widget.quick,
+      ),
+    );
+    Navigator.of(context).pop();
   }
 
   @override
@@ -162,12 +135,8 @@ class _HabitLogFormState extends ConsumerState<HabitLogForm> {
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
         ),
         if (!widget.quick) ...[
-          UiInput(controller: _note, label: 'Note (optional)'),
-          _DateField(
-            date: _date,
-            isToday: _date == _today,
-            onTap: _submitting ? null : _pickDate,
-          ),
+          UiInput(controller: _note, label: 'Note (optional)', maxLength: 500),
+          _DateField(date: _date, isToday: _date == _today, onTap: _pickDate),
         ],
         if (_error != null)
           UiEmptyState(
@@ -184,8 +153,7 @@ class _HabitLogFormState extends ConsumerState<HabitLogForm> {
         UiButton(
           label: widget.quick ? 'Done' : 'Log',
           fullWidth: true,
-          loading: _submitting,
-          onPressed: _submitting ? null : _submit,
+          onPressed: _submit,
         ),
       ],
     );

@@ -7,6 +7,7 @@ void undoHabitLogToast(
   MyHabitsNotifier notifier,
   String logId, {
   required String templateId,
+  required double previousValue,
 }) {
   toast.push(
     text: 'Logged',
@@ -14,7 +15,11 @@ void undoHabitLogToast(
     duration: const Duration(seconds: 4),
     onAction: () async {
       try {
-        await notifier.removeLog(logId, templateId: templateId);
+        await notifier.removeLog(
+          logId,
+          templateId: templateId,
+          previousValue: previousValue,
+        );
       } on Object catch (error) {
         if (!isCancelled(error)) {
           toast.push(text: apiErrorMessage(error, 'Failed to undo log'));

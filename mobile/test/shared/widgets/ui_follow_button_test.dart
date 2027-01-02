@@ -93,7 +93,7 @@ void main() {
     );
   });
 
-  testWidgets('toggle is awaited, shows loading and ignores repeat taps', (
+  testWidgets('ignores repeat taps while saving, without a spinner', (
     tester,
   ) async {
     final completer = Completer<void>();
@@ -111,13 +111,14 @@ void main() {
     );
     await tester.tap(find.text('Follow'));
     await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
     await tester.tap(find.text('Follow'));
     await tester.pump();
     expect(calls, 1);
     completer.complete();
     await tester.pumpAndSettle();
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await tester.tap(find.text('Follow'));
+    expect(calls, 2);
   });
 
   testWidgets('null onToggle disables the button', (tester) async {

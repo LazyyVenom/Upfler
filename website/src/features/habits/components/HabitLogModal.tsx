@@ -1,12 +1,9 @@
 import { useId, useState } from "react";
 import type { UserHabitProgress } from "@/features/habits/types/habits";
-import { postHabitLog } from "@/features/habits/services/habitLogsApi";
-import { useUserHabitDataStore } from "@/features/habits/store/userHabitProgressStore";
+import { logHabitNow } from "@/features/habits/utils/habitActions";
 import { Button } from "@/shared/components/Button";
 import Modal from "@/shared/components/Modal/Modal";
-import { getApiError } from "@/core/api/errors";
 import { profileDateKey } from "@/features/profile/utils/profileDate";
-import { announceRewardsAndSyncXp } from "@/features/gamification/store/rewardStore";
 import HabitLogList from "./HabitLogList";
 
 const fieldClass =
@@ -20,37 +17,25 @@ interface HabitLogModalProps {
 function HabitLogModal({ habit, onClose }: HabitLogModalProps) {
   const isDaily = habit.target_type === "DAILY";
   const fieldId = useId();
-  const fetchUserHabit = useUserHabitDataStore((s) => s.fetchUserHabit);
   const [value, setValue] = useState(isDaily && habit.value > 0 ? String(habit.value) : "");
   const [note, setNote] = useState("");
-  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (submitting) return;
     const amount = parseFloat(value);
-    if (isNaN(amount)) {
+    if (isNaN(amount) || (isDaily && amount < 0)) {
       setError("Please enter a valid number.");
       return;
     }
-    setError(null);
-    setSubmitting(true);
-    try {
-      const res = await postHabitLog({
-        template_id: habit.template_id,
-        value: amount,
-        date: profileDateKey(),
-        log_note: note || null,
-        mode: isDaily ? "SET" : "INCREMENT",
-      });
-      announceRewardsAndSyncXp(res.rewards);
-      void fetchUserHabit();
-      onClose();
-    } catch (err) {
-      setError(getApiError(err, "Failed to log habit."));
-      setSubmitting(false);
-    }
+    logHabitNow({
+      template_id: habit.template_id,
+      value: amount,
+      date: profileDateKey(),
+      log_note: note || null,
+      mode: isDaily ? "SET" : "INCREMENT",
+    });
+    onClose();
   }
 
   return (
@@ -80,6 +65,7 @@ function HabitLogModal({ habit, onClose }: HabitLogModalProps) {
               id={`${fieldId}-note`}
               type="text"
               value={note}
+              maxLength={500}
               onChange={(e) => setNote(e.target.value)}
               className={fieldClass}
             />
@@ -91,7 +77,7 @@ function HabitLogModal({ habit, onClose }: HabitLogModalProps) {
             days={1}
           />
         </div>
-        <Button type="submit" isLoading={submitting} fullWidth className="mt-2">
+        <Button type="submit" fullWidth className="mt-2">
           Log
         </Button>
       </form>
