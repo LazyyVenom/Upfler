@@ -1,4 +1,4 @@
-import React, { Suspense, memo, useState } from "react";
+import React, { memo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { IoFlame } from "react-icons/io5";
 import {
@@ -22,13 +22,10 @@ import ConfirmDialog from "@/shared/components/ConfirmDialog/ConfirmDialog";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { copyLink } from "@/shared/utils/copyLink";
 import SafetyMenu from "@/features/moderation/components/SafetyMenu";
-import { lazyPage } from "@/shared/utils/lazyPage";
 import { formatExactTime, formatRelativeTime } from "../utils/time";
 import { COMMENTS_ANCHOR } from "../types/comment";
 import { countLabel } from "@/shared/utils/plural";
-
-const FeedPostMarkdown = lazyPage(() => import("./FeedPostMarkdown"));
-FeedPostMarkdown.preload().catch(() => undefined);
+import { PostBody } from "./PostBody";
 
 const ICON_BUTTON =
   "size-10 lg:size-auto lg:p-1.5 flex items-center justify-center rounded-full lg:rounded-lg transition-colors cursor-pointer";
@@ -169,13 +166,7 @@ function FeedPostCardView({
         )}
 
         {post.content.trim() && (
-          <div className="post-markdown text-[15px] lg:text-sm text-ui-text text-left">
-            <Suspense
-              fallback={<p className="whitespace-pre-wrap break-words">{post.content}</p>}
-            >
-              <FeedPostMarkdown content={post.content} mentions={post.mentions} />
-            </Suspense>
-          </div>
+          <PostBody content={post.content} mentions={post.mentions} />
         )}
       </div>
 

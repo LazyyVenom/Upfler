@@ -1,4 +1,5 @@
 import api, { type HttpResponse, type RequestConfig } from "@/core/api/client";
+import { takeEarlyResponse } from "@/core/api/earlyRequests";
 import { registerUserScopedReset } from "@/core/session/userScope";
 
 type Params = Record<string, string | number | boolean | undefined>;
@@ -22,12 +23,19 @@ function keyOf(url: string, params?: Params): string {
   return query ? `${url}?${query}` : url;
 }
 
+function load(url: string, params: Params | undefined, signal: AbortSignal): Promise<HttpResponse> {
+  const fromApi = () => api.get(url, { params, signal });
+  const early = takeEarlyResponse({ url, params });
+  if (!early) return fromApi();
+  return early.then((res) => (res ? { ...res, statusText: "", config: { url, params } } : fromApi()));
+}
+
 export function prefetch(url: string, params?: Params): void {
   const key = keyOf(url, params);
   const existing = entries.get(key);
   if (existing && performance.now() - existing.at < MAX_AGE_MS) return;
   const controller = new AbortController();
-  const promise = api.get(url, { params, signal: controller.signal });
+  const promise = load(url, params, controller.signal);
   promise.catch(() => undefined);
   entries.set(key, { promise, at: performance.now(), controller });
 }

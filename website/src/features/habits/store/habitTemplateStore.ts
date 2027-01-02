@@ -56,7 +56,7 @@ const yourFreshness = createFreshness(60_000);
 export const useTemplateDataStore = create<TemplateDataState>((set, get) => ({
   templates: emptyTemplates,
   yourTemplates: emptyTemplates,
-  loading: false,
+  loading: true,
   yourLoading: false,
   error: null,
   yourError: null,
@@ -166,7 +166,7 @@ export const useTemplateDataStore = create<TemplateDataState>((set, get) => ({
     set({
       templates: emptyTemplates,
       yourTemplates: emptyTemplates,
-      loading: false,
+      loading: true,
       yourLoading: false,
       error: null,
       yourError: null,

@@ -34,6 +34,7 @@ function routeChunks(
 export function routePreload(): Plugin {
   let root = "";
   let base = "/";
+  let apiBaseUrl = "";
   let bootFile: string | null = null;
   return {
     name: "upfler-route-preload",
@@ -42,6 +43,7 @@ export function routePreload(): Plugin {
     configResolved(config) {
       root = config.root;
       base = config.base;
+      apiBaseUrl = String(config.env.VITE_API_BASE_URL ?? "");
     },
     async generateBundle(_, bundle) {
       const table = this.getModuleInfo(path.resolve(root, ROUTE_TABLE));
@@ -52,7 +54,11 @@ export function routePreload(): Plugin {
         root,
         logLevel: "warn",
         publicDir: false,
-        define: { __ROUTE_CHUNKS__: JSON.stringify(manifest) },
+        define: {
+          __ROUTE_CHUNKS__: JSON.stringify(manifest),
+          "import.meta.env.VITE_API_BASE_URL": JSON.stringify(apiBaseUrl),
+        },
+        resolve: { alias: { "@": path.resolve(root, "src") } },
         build: {
           write: false,
           emptyOutDir: false,
