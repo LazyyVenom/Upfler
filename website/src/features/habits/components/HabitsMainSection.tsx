@@ -28,7 +28,7 @@ const TABS: { label: string; key: TabFilter }[] = [
 
 function HabitTemplateMainSectionChild() {
   const user_habits = useUserHabitDataStore((s) => s.user_habits);
-  const loading = useUserHabitDataStore((s) => s.loading);
+  const loaded = useUserHabitDataStore((s) => s.loaded);
   const error = useUserHabitDataStore((s) => s.error);
   const fetchUserHabit = useUserHabitDataStore((s) => s.fetchUserHabit);
   const ensureUserHabit = useUserHabitDataStore((s) => s.ensureUserHabit);
@@ -47,6 +47,7 @@ function HabitTemplateMainSectionChild() {
   }, [searchParams, location.hash]);
 
   const habits = useMemo(() => user_habits ?? [], [user_habits]);
+  const loading = !loaded && habits.length === 0;
 
   useEffect(() => {
     void ensureUserHabit();
@@ -91,7 +92,7 @@ function HabitTemplateMainSectionChild() {
             className="mb-1"
           />
 
-          {loading && habits.length === 0 && (
+          {loading && (
             <SkeletonList count={4} lines={2} />
           )}
           {error && (

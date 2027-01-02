@@ -582,6 +582,14 @@ body,
   }
 }
 
+@utility page-columns {
+  @media (width < 64rem) {
+    &:has(> :first-child [role="status"][aria-busy="true"]) > :not(:first-child) {
+      display: none;
+    }
+  }
+}
+
 @utility post-markdown {
   overflow-wrap: anywhere;
   line-height: 1.6;

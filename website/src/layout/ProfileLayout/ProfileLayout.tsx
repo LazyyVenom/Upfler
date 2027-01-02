@@ -15,7 +15,7 @@ function OtherPageLayout() {
 
   if (isLoggedIn) {
     return (
-      <div className="w-full lg:flex-1 min-w-0 lg:h-full flex flex-col lg:flex-row lg:gap-4.5 lg:overflow-hidden">
+      <div className="page-columns w-full lg:flex-1 min-w-0 lg:h-full flex flex-col lg:flex-row lg:gap-4.5 lg:overflow-hidden">
         <Outlet />
       </div>
     );
@@ -29,7 +29,7 @@ function OtherPageLayout() {
           <NavActions returnHere />
         </header>
 
-        <div className="flex-1 min-w-0 lg:h-full flex flex-col lg:flex-row lg:gap-4.5 lg:overflow-hidden">
+        <div className="page-columns flex-1 min-w-0 lg:h-full flex flex-col lg:flex-row lg:gap-4.5 lg:overflow-hidden">
           <Outlet />
         </div>
       </div>

@@ -37,8 +37,13 @@ function render() {
   );
 }
 
-if (initialRoute && !loggedIn && window.location.pathname === "/") {
-  initialRoute.then(render, render);
+const LOADER_DELAY_MS = 1000;
+const showsPrerendered = !loggedIn && window.location.pathname === "/";
+
+if (initialRoute) {
+  const waits = [initialRoute.catch(() => undefined)];
+  if (!showsPrerendered) waits.push(new Promise((done) => setTimeout(done, LOADER_DELAY_MS)));
+  void Promise.race(waits).then(render);
 } else {
   render();
 }

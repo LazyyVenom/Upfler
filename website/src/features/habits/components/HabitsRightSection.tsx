@@ -13,6 +13,7 @@ import HabitTemplateOwnerActions from "./HabitTemplateOwnerActions";
 import { FailureInline } from "@/shared/components/Failure";
 
 const SEARCH_DEBOUNCE_MS = 250;
+const ALL_CATEGORIES: DropdownOption = { value: "", label: "All categories" };
 
 interface HabitTemplateSmallProps {
   template_id: string;
@@ -114,7 +115,7 @@ function YourHabitTemplates() {
 function HabitTemplatesYouTaken() {
   const [search, setSearch] = React.useState("");
   const [categoryId, setCategoryId] = React.useState("");
-  const [categoryOptions, setCategoryOptions] = React.useState<DropdownOption[]>([]);
+  const [categoryOptions, setCategoryOptions] = React.useState<DropdownOption[]>([ALL_CATEGORIES]);
   const templates = useTemplateDataStore((s) => s.templates);
   const error = useTemplateDataStore((s) => s.error);
   const loading = useTemplateDataStore((s) => s.loading);
@@ -126,13 +127,11 @@ function HabitTemplatesYouTaken() {
       .then((categories) => {
         if (!active) return;
         setCategoryOptions([
-          { value: "", label: "All categories" },
+          ALL_CATEGORIES,
           ...categories.map((c) => ({ value: c.id, label: c.name })),
         ]);
       })
-      .catch(() => {
-        if (active) setCategoryOptions([]);
-      });
+      .catch(() => undefined);
     return () => {
       active = false;
     };
@@ -156,15 +155,13 @@ function HabitTemplatesYouTaken() {
         />
       </div>
 
-      {categoryOptions.length > 0 && (
-        <Dropdown
-          options={categoryOptions}
-          value={categoryId}
-          onChange={setCategoryId}
-          size="sm"
-          className="w-full"
-        />
-      )}
+      <Dropdown
+        options={categoryOptions}
+        value={categoryId}
+        onChange={setCategoryId}
+        size="sm"
+        className="w-full"
+      />
 
       {error ? (
         <FailureInline
@@ -173,7 +170,7 @@ function HabitTemplatesYouTaken() {
           onRetry={() => void fetchTemplates(categoryId || undefined, search)}
         />
       ) : templates.length === 0 && loading ? (
-        <SkeletonList count={2} lines={2} />
+        <SkeletonList count={4} lines={2} className="max-h-72 overflow-hidden lg:max-h-60" />
       ) : templates.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-3 text-center gap-1 border border-dashed border-ui-border rounded-xl p-2.5">
           <FaCompass className="text-ui-text-muted text-xs opacity-50" />

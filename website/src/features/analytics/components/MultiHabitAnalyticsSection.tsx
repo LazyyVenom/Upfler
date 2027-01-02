@@ -24,7 +24,12 @@ export function MultiHabitAnalyticsSection() {
 
   if (isLoading) {
     return (
-      <div className="flex flex-col gap-5 animate-pulse">
+      <div
+        role="status"
+        aria-busy="true"
+        aria-label="Loading"
+        className="flex flex-col gap-5 animate-pulse"
+      >
         <div className="h-[76px] rounded-2xl bg-ui-surface-raised border border-ui-border" />
         <div className="h-[400px] rounded-2xl bg-ui-surface-raised border border-ui-border" />
       </div>
