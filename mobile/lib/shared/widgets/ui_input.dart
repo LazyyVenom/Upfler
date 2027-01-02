@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:upfler_mobile/shared/theme/ui.dart';
 
@@ -25,6 +26,7 @@ class UiInput extends StatefulWidget {
     this.enabled = true,
     this.keyboardType,
     this.textInputAction,
+    this.inputFormatters,
     this.onChanged,
     this.onSubmitted,
     this.autofocus = false,
@@ -45,6 +47,7 @@ class UiInput extends StatefulWidget {
   final bool enabled;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
+  final List<TextInputFormatter>? inputFormatters;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final bool autofocus;
@@ -180,6 +183,7 @@ class _UiInputState extends State<UiInput> {
                 ),
                 keyboardType: widget.keyboardType,
                 textInputAction: widget.textInputAction,
+                inputFormatters: widget.inputFormatters,
                 onChanged: widget.onChanged,
                 onSubmitted: widget.onSubmitted,
                 style: context.text(spec.textSize, color: ui.text),

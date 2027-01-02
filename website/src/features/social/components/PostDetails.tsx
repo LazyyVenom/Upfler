@@ -1,10 +1,14 @@
-import { Suspense, useId, useState, type ReactNode } from "react";
+import { Suspense, useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { FaBold, FaCheckSquare, FaCode, FaItalic, FaListUl, FaQuoteRight } from "react-icons/fa";
 import { track } from "@/lib/analytics";
 import { MentionTextarea } from "@/shared/components/MentionTextarea";
 import { lazyPage } from "@/shared/utils/lazyPage";
+import { continueList, removeListMarker } from "../utils/listEditing";
 
 const PostPreviewMarkdown = lazyPage(() => import("./PostPreviewMarkdown"));
+
+const DETAILS_MAX_LENGTH = 10_000;
 
 const TOOLS: { label: string; icon: ReactNode; prefix: string; suffix?: string }[] = [
   { label: "Bold", icon: <FaBold size={11} />, prefix: "**", suffix: "**" },
@@ -36,6 +40,23 @@ export default function PostDetails({ value, onChange }: PostDetailsProps) {
     });
   };
 
+  const editList = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    const field = event.currentTarget;
+    const { selectionStart: caret, selectionEnd } = field;
+    const modified = event.shiftKey || event.metaKey || event.ctrlKey || event.altKey;
+    if (caret !== selectionEnd || modified || event.nativeEvent.isComposing) return;
+    const edit =
+      event.key === "Enter"
+        ? continueList(value, caret)
+        : event.key === "Backspace"
+          ? removeListMarker(value, caret)
+          : null;
+    if (!edit || edit.text.length > DETAILS_MAX_LENGTH) return;
+    event.preventDefault();
+    flushSync(() => onChange(edit.text));
+    field.setSelectionRange(edit.caret, edit.caret);
+  };
+
   return (
     <div className="rounded-xl border border-ui-border bg-ui-surface-raised overflow-hidden focus-within:border-ui-accent transition-colors">
       {preview ? (
@@ -49,11 +70,12 @@ export default function PostDetails({ value, onChange }: PostDetailsProps) {
           id={inputId}
           autoFocus
           rows={4}
-          maxLength={10_000}
+          maxLength={DETAILS_MAX_LENGTH}
           placeholder="Tell people more"
           aria-label="Details"
           value={value}
           onChange={onChange}
+          onKeyDown={editList}
           onMentionInserted={() => track("mention_inserted", { surface: "post" })}
           className="block w-full p-3.5 text-sm bg-transparent border-0 text-ui-text focus:outline-hidden resize-none leading-relaxed"
         />
