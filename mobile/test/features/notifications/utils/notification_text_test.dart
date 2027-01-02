@@ -66,6 +66,19 @@ void main() {
       );
     });
 
+    test('a comment like says so', () {
+      expect(
+        notificationText(
+          _item(
+            type: NotificationType.comment,
+            actor: _ravi,
+            payload: {'snippet': 'Same', 'like': true},
+          ),
+        ),
+        'Ravi K liked your comment: Same',
+      );
+    });
+
     test('describes comments and mentions with the snippet', () {
       expect(
         notificationText(

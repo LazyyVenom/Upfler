@@ -111,6 +111,20 @@ class SocialRepository {
     return PostComment.fromJson(res.data!);
   }
 
+  Future<({bool liked, int likesCount})> setCommentLike(
+    String commentId, {
+    required bool liked,
+  }) async {
+    final res = await _dio.request<Map<String, dynamic>>(
+      '${Endpoints.socialComments}/${pathSegment(commentId)}/like',
+      options: Options(method: liked ? 'PUT' : 'DELETE'),
+    );
+    return (
+      liked: res.data!['liked'] as bool,
+      likesCount: res.data!['likes_count'] as int,
+    );
+  }
+
   Future<void> deleteComment(String commentId) async {
     await _dio.delete<void>(
       '${Endpoints.socialComments}/${pathSegment(commentId)}',

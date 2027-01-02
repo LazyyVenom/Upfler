@@ -45,6 +45,10 @@ class PagedCommentServer {
   late final FakeResponderAdapter adapter = FakeResponderAdapter(respond);
 
   (int, Object?) respond(RequestOptions options) {
+    if (options.path.endsWith('/like')) {
+      final liked = options.method == 'PUT';
+      return (200, {'liked': liked, 'likes_count': liked ? 5 : 4});
+    }
     if (options.method == 'POST') {
       final created = commentJson(
         id: 'new-${++_created}',

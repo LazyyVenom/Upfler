@@ -4,11 +4,17 @@ from fastapi import APIRouter, Depends, Path, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user, get_optional_current_user
-from app.core.rate_limit import COMMENTS, limit_user
+from app.core.rate_limit import COMMENTS, SOCIAL_TOGGLE, limit_user
 from app.db.database import get_db
 from app.models.users import User
-from app.schemas.social.comments import CommentCreate, CommentListResponse, CommentResponse
+from app.schemas.social.comments import (
+    CommentCreate,
+    CommentLikeResponse,
+    CommentListResponse,
+    CommentResponse,
+)
 from app.services import comments as comments_service
+from app.services.comment_likes import set_like
 
 router = APIRouter(prefix="/social", tags=["Social Comments"])
 
@@ -46,3 +52,29 @@ def delete_comment(
     user: User = Depends(get_current_user),
 ):
     comments_service.delete_comment(db, comment_id, user)
+
+
+@router.put(
+    "/comments/{comment_id}/like",
+    response_model=CommentLikeResponse,
+    dependencies=[limit_user(SOCIAL_TOGGLE)],
+)
+def like_comment(
+    comment_id: UUID = Path(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    return set_like(db, comment_id, user, liked=True)
+
+
+@router.delete(
+    "/comments/{comment_id}/like",
+    response_model=CommentLikeResponse,
+    dependencies=[limit_user(SOCIAL_TOGGLE)],
+)
+def unlike_comment(
+    comment_id: UUID = Path(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    return set_like(db, comment_id, user, liked=False)

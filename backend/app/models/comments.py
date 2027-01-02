@@ -22,3 +22,11 @@ class PostComment(Base):
     author = relationship("User", foreign_keys=[user_id])
 
     __table_args__ = (Index("ix_post_comments_post_created", "post_id", "created_at"),)
+
+
+class CommentLike(Base):
+    __tablename__ = "comment_likes"
+
+    comment_id = Column(ForeignKey("post_comments.id", ondelete="CASCADE"), primary_key=True)
+    user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=text("now()"), nullable=False)

@@ -25,6 +25,13 @@ class CommentResponse(BaseModel):
     created_at: datetime
     author: AuthorInfo
     can_delete: bool = False
+    likes_count: int = 0
+    liked: bool = False
+
+
+class CommentLikeResponse(BaseModel):
+    likes_count: int
+    liked: bool
 
 
 class CommentListResponse(BaseModel):

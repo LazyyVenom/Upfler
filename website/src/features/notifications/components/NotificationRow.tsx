@@ -1,10 +1,7 @@
 import { Link } from "react-router-dom";
 import UserAvatar from "@/features/avatar/components/UserAvatar";
 import { useNotificationsStore } from "../store/notificationsStore";
-import type {
-  NotificationResponse,
-  NotificationType,
-} from "../types/notification";
+import type { NotificationResponse } from "../types/notification";
 import {
   FaBell,
   FaRegHeart,
@@ -35,6 +32,7 @@ function notificationText(n: NotificationResponse): string {
     case "REACTION":
       return `${name} reacted to your post`;
     case "COMMENT":
+      if (n.payload?.like) return withSnippet(`${name} liked your comment`, n);
       return withSnippet(`${name} ${n.payload?.reply ? "replied" : "commented"}`, n);
     case "MENTION":
       return withSnippet(`${name} mentioned you`, n);
@@ -61,7 +59,8 @@ function notificationLink(n: NotificationResponse): string | null {
   return null;
 }
 
-function notificationIcon(type: NotificationType) {
+function notificationIcon({ type, payload }: NotificationResponse) {
+  if (payload?.like) return <FaRegHeart className="text-ui-text-muted" size={11} />;
   switch (type) {
     case "FOLLOW":
       return <FaUserPlus className="text-ui-text-muted" size={11} />;
@@ -119,12 +118,12 @@ function NotificationRow({ item }: { item: NotificationResponse }) {
               size={32}
             />
             <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-ui-surface border border-ui-border flex items-center justify-center shadow-2xs">
-              {notificationIcon(item.type)}
+              {notificationIcon(item)}
             </span>
           </Link>
         ) : (
           <div className="w-8 h-8 rounded-lg bg-ui-surface-overlay/80 border border-ui-border/80 flex items-center justify-center shrink-0 shadow-2xs">
-            {notificationIcon(item.type)}
+            {notificationIcon(item)}
           </div>
         )}
 

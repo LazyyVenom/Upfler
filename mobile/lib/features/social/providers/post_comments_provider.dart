@@ -19,6 +19,7 @@ class PostCommentsNotifier extends Notifier<PostCommentsState> {
   int _requestId = 0;
   Future<void>? _pending;
   final Set<String> _localIds = {};
+  final Set<String> _liking = {};
 
   SocialRepository get _social => ref.read(socialRepositoryProvider);
 
@@ -28,6 +29,7 @@ class PostCommentsNotifier extends Notifier<PostCommentsState> {
     _requestId++;
     _pending = null;
     _localIds.clear();
+    _liking.clear();
     scheduleMicrotask(() {
       if (ref.mounted) unawaited(load());
     });
@@ -143,6 +145,40 @@ class PostCommentsNotifier extends Notifier<PostCommentsState> {
       openThreads: {...state.openThreads, ?created.parentId},
     );
     _syncCount();
+  }
+
+  void _applyLike(String id, {required bool liked, required int likesCount}) {
+    state = state.copyWith(
+      items: [
+        for (final c in state.items)
+          c.id == id ? c.copyWith(liked: liked, likesCount: likesCount) : c,
+      ],
+    );
+  }
+
+  Future<void> toggleLike(PostComment comment) async {
+    if (!_liking.add(comment.id)) return;
+    final user = ref.read(currentUsernameProvider);
+    final liked = !comment.liked;
+    final guess = comment.likesCount + (liked ? 1 : -1);
+    _applyLike(comment.id, liked: liked, likesCount: guess < 0 ? 0 : guess);
+    try {
+      final saved = await _social.setCommentLike(comment.id, liked: liked);
+      if (liked) ref.track(AnalyticsEvents.commentLiked);
+      if (!ref.isCurrentUser(user)) return;
+      _applyLike(comment.id, liked: saved.liked, likesCount: saved.likesCount);
+    } catch (_) {
+      if (ref.isCurrentUser(user)) {
+        _applyLike(
+          comment.id,
+          liked: comment.liked,
+          likesCount: comment.likesCount,
+        );
+      }
+      rethrow;
+    } finally {
+      _liking.remove(comment.id);
+    }
   }
 
   Future<void> remove(String commentId) async {

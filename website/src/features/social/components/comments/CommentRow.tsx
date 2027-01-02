@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { FaTrash } from "react-icons/fa";
+import { FaHeart, FaRegHeart, FaTrash } from "react-icons/fa";
 import { UserAvatar } from "@/features/avatar/components/UserAvatar";
 import ActionMenu, { type ActionMenuItem } from "@/shared/components/ActionMenu/ActionMenu";
 import ConfirmDialog from "@/shared/components/ConfirmDialog/ConfirmDialog";
@@ -16,6 +16,7 @@ interface CommentRowProps {
   isLoggedIn: boolean;
   onDelete: (comment: PostComment) => Promise<boolean>;
   onReply: (comment: PostComment) => void;
+  onLike: (comment: PostComment) => void;
   threadToggle?: ReactNode;
   children?: ReactNode;
 }
@@ -27,6 +28,7 @@ export function CommentRow({
   isLoggedIn,
   onDelete,
   onReply,
+  onLike,
   threadToggle,
   children,
 }: CommentRowProps) {
@@ -105,6 +107,21 @@ export function CommentRow({
           className="text-[15px] lg:text-sm text-ui-text leading-relaxed"
         />
         <div className="flex items-center gap-4">
+          {(isLoggedIn || comment.likes_count > 0) && (
+            <button
+              type="button"
+              disabled={!isLoggedIn}
+              aria-pressed={comment.liked}
+              aria-label={`Like ${author.name}'s comment`}
+              onClick={() => onLike(comment)}
+              className={`flex items-center gap-1.5 py-1 text-xs font-semibold tabular-nums transition-colors enabled:cursor-pointer enabled:hover:text-ui-text ${
+                comment.liked ? "text-ui-text" : "text-ui-text-muted"
+              }`}
+            >
+              {comment.liked ? <FaHeart size={12} /> : <FaRegHeart size={12} />}
+              {comment.likes_count > 0 && comment.likes_count}
+            </button>
+          )}
           {isLoggedIn && (
             <button
               type="button"

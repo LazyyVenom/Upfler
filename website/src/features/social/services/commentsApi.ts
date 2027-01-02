@@ -1,6 +1,6 @@
 import api, { endpoints } from "@/core/api/client";
 import { track } from "@/lib/analytics";
-import type { CommentList, PostComment } from "../types/comment";
+import type { CommentLikes, CommentList, PostComment } from "../types/comment";
 import { apiPath } from "@/core/api/path";
 
 export const COMMENTS_PAGE_SIZE = 50;
@@ -43,4 +43,11 @@ export async function deleteComment(commentId: string): Promise<void> {
   await api.delete(
     apiPath(endpoints.social_comments, commentId),
   );
+}
+
+export async function setCommentLike(commentId: string, liked: boolean): Promise<CommentLikes> {
+  const url = apiPath(endpoints.social_comments, commentId, "like");
+  const res = liked ? await api.put<CommentLikes>(url) : await api.delete<CommentLikes>(url);
+  if (liked) track("comment_liked");
+  return res.data;
 }
