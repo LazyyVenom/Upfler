@@ -25,6 +25,7 @@ class ComposerItem {
     required this.request,
     required this.publishingType,
     required this.label,
+    required this.snapshot,
     this.detail = '',
     this.streak,
     this.automatic = false,
@@ -45,6 +46,7 @@ class ComposerItem {
       publishingType: PublishingType.values.byName(
         (json['publishing_type'] as String).toLowerCase(),
       ),
+      snapshot: snapshot,
       label: (isLog ? snapshot.habitName : snapshot.title) ?? '',
       detail: isLog
           ? _amount(
@@ -70,6 +72,13 @@ class ComposerItem {
       AttachmentType.habitLog,
       log.id,
       publishingType: habit.publishingType ?? PublishingType.private,
+      snapshot: PostSnapshot(
+        habitId: habit.templateId,
+        habitName: habit.name,
+        loggedValue: log.value,
+        targetValue: habit.targetValue,
+        unit: habit.unitAbbreviation,
+      ),
       label: habit.name,
       detail: '$amount · $day',
     );
@@ -79,6 +88,11 @@ class ComposerItem {
     AttachmentType.task,
     task.id,
     publishingType: task.publishingType,
+    snapshot: PostSnapshot(
+      taskId: task.id,
+      title: task.title,
+      completed: task.completed,
+    ),
     label: task.title,
     detail: task.completed ? 'Done' : '',
   );
@@ -87,6 +101,7 @@ class ComposerItem {
     AttachmentType.learning,
     learning.id,
     publishingType: learning.publishingType ?? PublishingType.private,
+    snapshot: PostSnapshot(title: learning.title, takeaway: learning.takeaway),
     label: learning.title,
   );
 
@@ -94,6 +109,7 @@ class ComposerItem {
     AttachmentType.goal,
     goal.id,
     publishingType: goal.publishingType,
+    snapshot: PostSnapshot(goalId: goal.id, title: goal.title),
     label: goal.title,
   );
 
@@ -104,6 +120,7 @@ class ComposerItem {
       newLearning: NewLearningRequest(title: title),
     ),
     publishingType: PublishingType.public,
+    snapshot: PostSnapshot(title: title),
     label: title,
   );
 
@@ -112,6 +129,7 @@ class ComposerItem {
     String id, {
     required PublishingType publishingType,
     required String label,
+    required PostSnapshot snapshot,
     String detail = '',
     int? streak,
     bool automatic = false,
@@ -127,6 +145,7 @@ class ComposerItem {
     ),
     publishingType: publishingType,
     label: label,
+    snapshot: snapshot,
     detail: detail,
     streak: streak,
     automatic: automatic,
@@ -137,6 +156,7 @@ class ComposerItem {
   final CreateAttachmentRequest request;
   final PublishingType publishingType;
   final String label;
+  final PostSnapshot snapshot;
   final String detail;
   final int? streak;
   final bool automatic;

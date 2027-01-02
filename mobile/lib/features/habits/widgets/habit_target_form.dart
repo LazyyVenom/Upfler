@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:upfler_mobile/core/api/api_error.dart';
 import 'package:upfler_mobile/core/models/publishing_type.dart';
 import 'package:upfler_mobile/features/habits/models/habit_enums.dart';
 import 'package:upfler_mobile/features/habits/utils/habit_format.dart';
@@ -7,7 +6,6 @@ import 'package:upfler_mobile/features/habits/widgets/habit_field_label.dart';
 import 'package:upfler_mobile/shared/theme/ui.dart';
 import 'package:upfler_mobile/shared/widgets/ui_button.dart';
 import 'package:upfler_mobile/shared/widgets/ui_dropdown.dart';
-import 'package:upfler_mobile/shared/widgets/ui_empty_state.dart';
 import 'package:upfler_mobile/shared/widgets/ui_input.dart';
 import 'package:upfler_mobile/shared/widgets/ui_visibility_toggle.dart';
 
@@ -35,7 +33,7 @@ class HabitTargetForm extends StatefulWidget {
   final HabitTargetValues? initial;
   final String unitSuffix;
   final String submitLabel;
-  final Future<void> Function(HabitTargetValues values) onSubmit;
+  final ValueChanged<HabitTargetValues> onSubmit;
 
   @override
   State<HabitTargetForm> createState() => _HabitTargetFormState();
@@ -50,8 +48,6 @@ class _HabitTargetFormState extends State<HabitTargetForm> {
   late TargetType _targetType = widget.initial?.targetType ?? TargetType.daily;
   late PublishingType _publishingType =
       widget.initial?.publishingType ?? PublishingType.public;
-  bool _submitting = false;
-  String? _error;
 
   @override
   void initState() {
@@ -71,40 +67,22 @@ class _HabitTargetFormState extends State<HabitTargetForm> {
 
   double? get _parsed => double.tryParse(_target.text.trim());
 
-  bool get _canSubmit => (_parsed ?? 0) > 0 && !_submitting;
+  bool get _canSubmit => (_parsed ?? 0) > 0;
 
-  Future<void> _submit() async {
+  void _submit() {
     final value = _parsed;
-    if (value == null || !(value > 0) || _submitting) {
-      return;
-    }
-    setState(() {
-      _submitting = true;
-      _error = null;
-    });
-    try {
-      await widget.onSubmit(
-        HabitTargetValues(
-          targetValue: value,
-          targetType: _targetType,
-          publishingType: _publishingType,
-        ),
-      );
-    } on Object catch (error) {
-      if (!mounted || isCancelled(error)) {
-        return;
-      }
-      setState(() => _error = apiErrorMessage(error, 'Failed to save habit'));
-    } finally {
-      if (mounted) {
-        setState(() => _submitting = false);
-      }
-    }
+    if (value == null || !(value > 0)) return;
+    widget.onSubmit(
+      HabitTargetValues(
+        targetValue: value,
+        targetType: _targetType,
+        publishingType: _publishingType,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final ui = context.ui;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: UiSpace.s4,
@@ -136,9 +114,7 @@ class _HabitTargetFormState extends State<HabitTargetForm> {
                     ),
                   ],
                   value: _targetType,
-                  onChanged: _submitting
-                      ? null
-                      : (value) => setState(() => _targetType = value),
+                  onChanged: (value) => setState(() => _targetType = value),
                 ),
               ),
             ),
@@ -151,15 +127,8 @@ class _HabitTargetFormState extends State<HabitTargetForm> {
             onChanged: (value) => setState(() => _publishingType = value),
           ),
         ),
-        if (_error != null)
-          UiEmptyState(
-            message: _error!,
-            messageColor: ui.danger,
-            variant: UiEmptyStateVariant.compact,
-          ),
         UiButton(
           label: widget.submitLabel,
-          loading: _submitting,
           fullWidth: true,
           onPressed: _canSubmit ? _submit : null,
         ),

@@ -5,6 +5,7 @@ import { useAuthStore } from "@/features/auth/store/authStore";
 import { useLoginRedirect } from "@/features/auth/hooks/useLoginRedirect";
 import type { UserHabitProgress } from "@/features/habits/types/habits";
 import { useUserHabitDataStore } from "@/features/habits/store/userHabitProgressStore";
+import { saveHabitNow } from "@/features/habits/utils/habitActions";
 import { Button } from "@/shared/components/Button";
 import Modal from "@/shared/components/Modal/Modal";
 import { PublishingType } from "@/shared/types/publishing_types";
@@ -27,21 +28,23 @@ function AddHabitButton({ habit, source = "profile", onAdded }: AddHabitButtonPr
     s.user_habits.some((h) => h.template_id === habit.template_id),
   );
   const ensureUserHabit = useUserHabitDataStore((s) => s.ensureUserHabit);
-  const saveHabit = useUserHabitDataStore((s) => s.saveHabit);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
     if (isLoggedIn) void ensureUserHabit();
   }, [isLoggedIn, ensureUserHabit]);
 
-  const handleAdd = async (values: HabitTargetValues) => {
-    await saveHabit({
-      template_id: habit.template_id,
-      target_value: values.targetValue,
-      target_type: values.targetType,
-      publishing_type: values.publishingType,
-    });
-    track("habit_adopted", { template_id: habit.template_id, source });
+  const handleAdd = (values: HabitTargetValues) => {
+    saveHabitNow(
+      {
+        template_id: habit.template_id,
+        target_value: values.targetValue,
+        target_type: values.targetType,
+        publishing_type: values.publishingType,
+      },
+      { name: habit.name, unit_abbreviation: habit.unit_abbreviation },
+      () => track("habit_adopted", { template_id: habit.template_id, source }),
+    );
     setOpen(false);
     onAdded?.();
   };

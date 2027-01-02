@@ -9,6 +9,8 @@ import 'package:upfler_mobile/features/social/data/social_repository.dart';
 import 'package:upfler_mobile/features/social/models/post_comment.dart';
 import 'package:upfler_mobile/features/social/providers/post_comments_state.dart';
 import 'package:upfler_mobile/features/social/providers/social_feed_provider.dart';
+import 'package:upfler_mobile/features/social/utils/drafts.dart';
+import 'package:upfler_mobile/shared/utils/clock.dart';
 
 const commentsPageSize = 20;
 
@@ -36,6 +38,11 @@ class PostCommentsNotifier extends Notifier<PostCommentsState> {
     return const PostCommentsState(loading: true);
   }
 
+  List<PostComment> get _sending => [
+    for (final c in state.items)
+      if (c.isSending) c,
+  ];
+
   Future<void> load() {
     final pending = _pending;
     if (pending != null) return pending;
@@ -48,14 +55,15 @@ class PostCommentsNotifier extends Notifier<PostCommentsState> {
 
   Future<void> _load() async {
     final id = ++_requestId;
-    _localIds.clear();
+    _localIds.retainAll(_sending.map((c) => c.id));
     state = state.copyWith(loading: true, error: null);
     try {
       final page = await _social.fetchComments(postId, size: commentsPageSize);
       if (!ref.mounted || id != _requestId) return;
+      final sending = _sending;
       state = PostCommentsState(
-        items: page.items,
-        total: page.total,
+        items: [...page.items, ...sending],
+        total: page.total + sending.length,
         loaded: true,
         exhausted: page.items.length < commentsPageSize,
         replyTo: state.replyTo,
@@ -103,7 +111,7 @@ class PostCommentsNotifier extends Notifier<PostCommentsState> {
       final exhausted = fresh.isEmpty || page.items.length < commentsPageSize;
       state = state.copyWith(
         items: items,
-        total: exhausted ? items.length : page.total,
+        total: exhausted ? items.length : page.total + _sending.length,
         exhausted: exhausted,
         loadingMore: false,
       );
@@ -127,23 +135,62 @@ class PostCommentsNotifier extends Notifier<PostCommentsState> {
   Future<void> add(String content) async {
     final target = state.replyTo;
     final user = ref.read(currentUsernameProvider);
-    final created = await _social.createComment(
-      postId,
-      content.trim(),
-      parentId: target?.id,
+    final analytics = ref.read(analyticsProvider);
+    final text = content.trim();
+    final draft = PostComment(
+      id: newDraftId(),
+      postId: postId,
+      parentId: target?.parentId ?? target?.id,
+      content: text,
+      createdAt: ref.read(clockProvider)(),
+      author: currentAuthor(ref),
     );
-    ref.track(AnalyticsEvents.commentCreated, {
-      AnalyticsProps.mentionCount: created.mentions.length,
-      AnalyticsProps.isReply: target != null,
-    });
-    if (!ref.isCurrentUser(user)) return;
-    _localIds.add(created.id);
+    _localIds.add(draft.id);
     state = state.copyWith(
-      items: [...state.items, created],
+      items: [...state.items, draft],
       total: state.total + 1,
       replyTo: null,
-      openThreads: {...state.openThreads, ?created.parentId},
+      openThreads: {...state.openThreads, ?draft.parentId},
     );
+    _syncCount();
+    try {
+      final created = await _social.createComment(
+        postId,
+        text,
+        parentId: target?.id,
+      );
+      analytics.capture(AnalyticsEvents.commentCreated, {
+        AnalyticsProps.mentionCount: created.mentions.length,
+        AnalyticsProps.isReply: target != null,
+      });
+      if (!ref.isCurrentUser(user)) return;
+      if (state.items.any((c) => c.id == created.id)) {
+        _dropDraft(draft.id);
+        return;
+      }
+      _localIds
+        ..remove(draft.id)
+        ..add(created.id);
+      state = state.copyWith(
+        items: [for (final c in state.items) c.id == draft.id ? created : c],
+      );
+    } catch (_) {
+      if (ref.isCurrentUser(user)) {
+        _dropDraft(draft.id);
+        state = state.copyWith(replyTo: state.replyTo ?? target);
+      }
+      rethrow;
+    }
+  }
+
+  void _dropDraft(String id) {
+    _localIds.remove(id);
+    final items = [
+      for (final c in state.items)
+        if (c.id != id) c,
+    ];
+    if (items.length == state.items.length) return;
+    state = state.copyWith(items: items, total: state.total - 1);
     _syncCount();
   }
 
@@ -204,9 +251,11 @@ class PostCommentsNotifier extends Notifier<PostCommentsState> {
       if (ref.isCurrentUser(user) &&
           !state.items.any((c) => c.id == commentId)) {
         final beforeIds = {for (final c in before) c.id};
+        final current = {for (final c in state.items) c.id: c};
         state = state.copyWith(
           items: [
-            ...before,
+            for (final c in before)
+              ?(keptIds.contains(c.id) ? current[c.id] : c),
             for (final c in state.items)
               if (!beforeIds.contains(c.id)) c,
           ],

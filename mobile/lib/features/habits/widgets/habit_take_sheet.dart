@@ -1,8 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:upfler_mobile/features/habits/models/habit_template.dart';
 import 'package:upfler_mobile/features/habits/models/take_habit_request.dart';
-import 'package:upfler_mobile/features/habits/providers/my_habits_provider.dart';
+import 'package:upfler_mobile/features/habits/utils/habit_actions.dart';
 import 'package:upfler_mobile/features/habits/utils/habit_format.dart';
 import 'package:upfler_mobile/features/habits/widgets/habit_target_form.dart';
 import 'package:upfler_mobile/shared/widgets/ui_sheet.dart';
@@ -32,28 +33,27 @@ Future<void> showHabitAddSheet(
   return showUiSheet<void>(
     context,
     title: name,
-    builder: (sheetContext) => Consumer(
-      builder: (context, ref, _) => HabitTargetForm(
-        initial: initial,
-        unitSuffix: unitSuffix(unitAbbreviation),
-        submitLabel: 'Add',
-        onSubmit: (values) async {
-          await ref
-              .read(myHabitsProvider.notifier)
-              .take(
-                TakeHabitRequest(
-                  templateId: templateId,
-                  targetValue: values.targetValue,
-                  targetType: values.targetType,
-                  publishingType: values.publishingType,
-                ),
-                source: source,
-              );
-          if (sheetContext.mounted) {
-            Navigator.of(sheetContext).pop();
-          }
-        },
-      ),
+    builder: (sheetContext) => HabitTargetForm(
+      initial: initial,
+      unitSuffix: unitSuffix(unitAbbreviation),
+      submitLabel: 'Add',
+      onSubmit: (values) {
+        unawaited(
+          saveHabitNow(
+            sheetContext,
+            TakeHabitRequest(
+              templateId: templateId,
+              targetValue: values.targetValue,
+              targetType: values.targetType,
+              publishingType: values.publishingType,
+            ),
+            name: name,
+            unitAbbreviation: unitAbbreviation,
+            source: source,
+          ),
+        );
+        Navigator.of(sheetContext).pop();
+      },
     ),
   );
 }

@@ -4,12 +4,12 @@ import StreakBadge from "@/shared/components/Badge/StreakBadge";
 import { FaMinusCircle, FaLink, FaCheck, FaEdit } from "react-icons/fa";
 import { IoEllipsisVertical } from "react-icons/io5";
 import type { UserHabitProgress } from "@/features/habits/types/habits";
-import { useUserHabitDataStore } from "@/features/habits/store/userHabitProgressStore";
+import { removeHabitNow, saveHabitNow } from "@/features/habits/utils/habitActions";
 import { Button } from "@/shared/components/Button";
 import Modal from "@/shared/components/Modal/Modal";
 import { ProgressCapsule } from "@/shared/components/Progress";
 import { StoryProgressRing } from "./StoryProgressRing";
-import { getHabitIconComponent } from "../utils/habitIconHelper";
+import { HabitIcon } from "./HabitIcon";
 import { formatAmount } from "@/shared/utils/number";
 import { PublishingType } from "@/shared/types/publishing_types";
 import HabitTargetForm, { type HabitTargetValues } from "./HabitTargetForm";
@@ -22,7 +22,6 @@ interface HabitItemProps {
 }
 
 function HabitItem({ habit, isHighlighted = false }: HabitItemProps) {
-  const HabitIcon = getHabitIconComponent(habit.name);
   const percent =
     habit.target_value > 0
       ? Math.min(Math.round((habit.value / habit.target_value) * 100), 100)
@@ -32,10 +31,6 @@ function HabitItem({ habit, isHighlighted = false }: HabitItemProps) {
   const [showModal, setShowModal] = useState(false);
 
   const [showRemoveModal, setShowRemoveModal] = useState(false);
-  const [isRemoving, setIsRemoving] = useState(false);
-  const [removeError, setRemoveError] = useState<string | null>(null);
-  const removeHabit = useUserHabitDataStore((s) => s.removeHabit);
-  const saveHabit = useUserHabitDataStore((s) => s.saveHabit);
   const [showEditModal, setShowEditModal] = useState(false);
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -61,27 +56,22 @@ function HabitItem({ habit, isHighlighted = false }: HabitItemProps) {
     }
   }, [menuOpen]);
 
-  async function handleRemove() {
-    try {
-      setIsRemoving(true);
-      setRemoveError(null);
-      await removeHabit(habit.template_id);
-      setShowRemoveModal(false);
-    } catch (err) {
-      setRemoveError(err instanceof Error ? err.message : "Failed to remove habit");
-    } finally {
-      setIsRemoving(false);
-    }
+  function handleRemove() {
+    setShowRemoveModal(false);
+    removeHabitNow(habit.template_id);
   }
 
-  async function handleEdit(values: HabitTargetValues) {
-    await saveHabit({
-      template_id: habit.template_id,
-      target_value: values.targetValue,
-      target_type: values.targetType,
-      publishing_type: values.publishingType,
-    });
+  function handleEdit(values: HabitTargetValues) {
     setShowEditModal(false);
+    saveHabitNow(
+      {
+        template_id: habit.template_id,
+        target_value: values.targetValue,
+        target_type: values.targetType,
+        publishing_type: values.publishingType,
+      },
+      habit,
+    );
   }
 
   const handleShare = () => {
@@ -113,9 +103,6 @@ function HabitItem({ habit, isHighlighted = false }: HabitItemProps) {
             <p className="text-sm text-ui-text leading-relaxed">
               Its logs and streak will be deleted. You can add it again later.
             </p>
-            {removeError && (
-              <p className="text-xs text-ui-danger">{removeError}</p>
-            )}
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-ui-border">
               <Button
                 type="button"
@@ -129,7 +116,6 @@ function HabitItem({ habit, isHighlighted = false }: HabitItemProps) {
                 type="button"
                 variant="danger"
                 size="sm"
-                isLoading={isRemoving}
                 onClick={handleRemove}
               >
                 Remove
@@ -179,6 +165,7 @@ function HabitItem({ habit, isHighlighted = false }: HabitItemProps) {
             title="Click to log habit progress"
             icon={
               <HabitIcon
+                name={habit.name}
                 size={14}
                 className={
                   isComplete || percent > 0

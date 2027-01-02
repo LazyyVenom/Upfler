@@ -14,7 +14,7 @@ interface CommentRowProps {
   hasReplies?: boolean;
   isOwn: boolean;
   isLoggedIn: boolean;
-  onDelete: (comment: PostComment) => Promise<boolean>;
+  onDelete: (comment: PostComment) => void;
   onReply: (comment: PostComment) => void;
   onLike: (comment: PostComment) => void;
   threadToggle?: ReactNode;
@@ -33,18 +33,10 @@ export function CommentRow({
   children,
 }: CommentRowProps) {
   const [confirming, setConfirming] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const { author } = comment;
   const profilePath = `/u/${author.username}`;
 
-  const handleDelete = async () => {
-    setDeleting(true);
-    const deleted = await onDelete(comment);
-    if (!deleted) {
-      setDeleting(false);
-      setConfirming(false);
-    }
-  };
+  const canAct = isLoggedIn && !comment.sending;
 
   const deleteItem: ActionMenuItem = {
     key: "delete",
@@ -55,7 +47,13 @@ export function CommentRow({
   };
 
   return (
-    <li id={commentAnchor(comment.id)} className={`flex gap-3 scroll-mt-20 ${comment.parent_id ? "py-1.5" : "py-3"}`}>
+    <li
+      id={commentAnchor(comment.id)}
+      aria-busy={comment.sending}
+      className={`flex gap-3 scroll-mt-20 transition-opacity ${
+        comment.parent_id ? "py-1.5" : "py-3"
+      } ${comment.sending ? "opacity-60" : ""}`}
+    >
       <Link to={profilePath} className="shrink-0 pt-0.5">
         <UserAvatar
           src={author.avatar_url}
@@ -87,7 +85,7 @@ export function CommentRow({
               {formatRelativeTime(comment.created_at)}
             </span>
           </div>
-          {isLoggedIn && (
+          {canAct && (
             <div className="shrink-0 -my-2.5 -mr-2 lg:my-0 lg:mr-0">
               {isOwn ? (
                 <ActionMenu items={[deleteItem]} label="Comment actions" />
@@ -107,7 +105,7 @@ export function CommentRow({
           className="text-[15px] lg:text-sm text-ui-text leading-relaxed"
         />
         <div className="flex items-center gap-4">
-          {(isLoggedIn || comment.likes_count > 0) && (
+          {(canAct || comment.likes_count > 0) && (
             <button
               type="button"
               disabled={!isLoggedIn}
@@ -122,7 +120,7 @@ export function CommentRow({
               {comment.likes_count > 0 && comment.likes_count}
             </button>
           )}
-          {isLoggedIn && (
+          {canAct && (
             <button
               type="button"
               onClick={() => onReply(comment)}
@@ -141,8 +139,10 @@ export function CommentRow({
           title="Delete this comment?"
           description={hasReplies ? "Its replies will be deleted too." : undefined}
           confirmLabel="Delete"
-          busy={deleting}
-          onConfirm={() => void handleDelete()}
+          onConfirm={() => {
+            setConfirming(false);
+            onDelete(comment);
+          }}
           onClose={() => setConfirming(false)}
         />
       )}

@@ -2,15 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:upfler_mobile/core/analytics/analytics_events.dart';
-import 'package:upfler_mobile/core/api/api_error.dart';
 import 'package:upfler_mobile/core/session/session_controller.dart';
-import 'package:upfler_mobile/features/gamification/providers/reward_announcer.dart';
 import 'package:upfler_mobile/features/habits/models/habit_enums.dart';
 import 'package:upfler_mobile/features/habits/models/habit_log.dart';
 import 'package:upfler_mobile/features/habits/models/user_habit.dart';
 import 'package:upfler_mobile/features/habits/providers/my_habits_provider.dart';
 import 'package:upfler_mobile/features/habits/utils/habit_icon_helper.dart';
-import 'package:upfler_mobile/features/habits/utils/habit_log_undo.dart';
+import 'package:upfler_mobile/features/habits/utils/habit_actions.dart';
 import 'package:upfler_mobile/features/habits/widgets/first_habit_list.dart';
 import 'package:upfler_mobile/features/habits/widgets/habit_log_sheet.dart';
 import 'package:upfler_mobile/shared/layout/tab_paths.dart';
@@ -18,7 +16,6 @@ import 'package:upfler_mobile/shared/theme/ui.dart';
 import 'package:upfler_mobile/shared/utils/dates.dart';
 import 'package:upfler_mobile/shared/widgets/ui_habit_ring.dart';
 import 'package:upfler_mobile/shared/widgets/ui_skeletons.dart';
-import 'package:upfler_mobile/shared/widgets/ui_toast.dart';
 
 bool isHabitDone(UserHabit habit) =>
     habit.targetValue > 0 ? habit.value >= habit.targetValue : habit.value > 0;
@@ -49,46 +46,28 @@ class _TodayHabitRingsState extends ConsumerState<TodayHabitRings> {
   final Set<String> _pending = {};
 
   Future<void> _onTap(UserHabit habit, BuildContext source) async {
+    if (_pending.contains(habit.templateId)) return;
     if (!isBooleanHabit(habit) || isHabitDone(habit)) {
       await showHabitLogSheet(context, habit, quick: true);
       return;
     }
-    if (!_pending.add(habit.templateId)) return;
+    _pending.add(habit.templateId);
     final target = habit.targetValue > 0 ? habit.targetValue : 1.0;
     final daily = habit.targetType == TargetType.daily;
-    final notifier = ref.read(myHabitsProvider.notifier);
-    final toast = UiToast.of(context);
-    try {
-      final response = await notifier.logProgress(
-        HabitLogCreate(
-          templateId: habit.templateId,
-          value: daily ? target : target - habit.value,
-          date: todayKey(ref.read(profileTimeZoneProvider)),
-          mode: daily ? LogMode.set : LogMode.increment,
-        ),
-        source: HabitLogSource.ring,
-      );
-      if (mounted) {
-        announceRewardsAndSyncXp(
-          source.mounted ? source : context,
-          ref,
-          response.rewards,
-        );
-      }
-      undoHabitLogToast(
-        toast,
-        notifier,
-        response.id,
+    await logHabitNow(
+      context,
+      habit,
+      HabitLogCreate(
         templateId: habit.templateId,
-      );
-    } on Object catch (error) {
-      if (mounted && !isCancelled(error)) {
-        UiToast.of(context)
-            .push(text: apiErrorMessage(error, 'Failed to log habit'));
-      }
-    } finally {
-      _pending.remove(habit.templateId);
-    }
+        value: daily ? target : target - habit.value,
+        date: todayKey(ref.read(profileTimeZoneProvider)),
+        mode: daily ? LogMode.set : LogMode.increment,
+      ),
+      source: HabitLogSource.ring,
+      anchor: source,
+      undoable: true,
+    );
+    _pending.remove(habit.templateId);
   }
 
   @override

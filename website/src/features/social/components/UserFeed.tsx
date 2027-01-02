@@ -5,6 +5,7 @@ import {
   type FeedFilterType,
 } from "../store/socialFeedStore";
 import { FeedPostCard } from "./FeedPostCard";
+import { OutboxPostCard } from "./OutboxPostCard";
 import SuggestedHabitsCard from "@/features/habits/components/SuggestedHabitsCard";
 import { useSuggestedHabits } from "@/features/habits/hooks/useSuggestedHabits";
 import { useUserHabitDataStore } from "@/features/habits/store/userHabitProgressStore";
@@ -20,6 +21,7 @@ function UserFeed() {
   const hasHabits = useUserHabitDataStore((s) => s.loaded && !s.error && s.user_habits.length > 0);
   const suggestedHabits = useSuggestedHabits(hasHabits, SUGGESTED_COUNT);
   const posts = useSocialFeedStore((s) => s.posts);
+  const outbox = useSocialFeedStore((s) => s.outbox);
   const filter = useSocialFeedStore((s) => s.filter);
   const setFilter = useSocialFeedStore((s) => s.setFilter);
   const fetchFeed = useSocialFeedStore((s) => s.fetchFeed);
@@ -37,6 +39,8 @@ function UserFeed() {
     hasHabits && suggestedHabits.length > 0 && (filter === "all" || filter === "interests");
   const suggestionsIndex = Math.min(SUGGESTIONS_AFTER_POST, posts.length) - 1;
 
+  const isEmpty = posts.length === 0 && outbox.length === 0;
+
   const filterTabs: TabItem<FeedFilterType>[] = [
     { key: "all", label: "All" },
     { key: "interests", label: "Interests" },
@@ -53,13 +57,16 @@ function UserFeed() {
         bleed
       />
 
-      {loading && posts.length === 0 ? (
+      {loading && isEmpty ? (
         <SkeletonList count={3} lines={3} />
-      ) : error && posts.length === 0 ? (
+      ) : error && isEmpty ? (
         <FailureInline bordered error={error} onRetry={() => void fetchFeed()} />
-      ) : posts.length > 0 ? (
+      ) : !isEmpty ? (
         <div className="w-full flex flex-col gap-4">
           <div className="w-full flex flex-col divide-y divide-ui-border lg:divide-y-0 lg:gap-4">
+            {outbox.map((entry) => (
+              <OutboxPostCard key={entry.post.id} entry={entry} />
+            ))}
             {posts.map((post, index) => (
               <Fragment key={post.id}>
                 <FeedPostCard post={post} />
@@ -75,7 +82,7 @@ function UserFeed() {
             ))}
           </div>
           {error && (
-            <FailureInline compact error={error} onRetry={() => void loadMore()} />
+            <FailureInline compact error={error} onRetry={() => void (posts.length > 0 ? loadMore() : fetchFeed())} />
           )}
           {posts.length < total && !error && (
             <Button

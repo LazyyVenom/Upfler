@@ -105,11 +105,10 @@ describe("CreatePostModal", () => {
     expect(chip("Journal").getAttribute("aria-checked")).toBe("false");
   });
 
-  it("keeps the post open when it fails", async () => {
-    addPost.mockRejectedValue(new Error("nope"));
+  it("closes without waiting for the server", async () => {
+    addPost.mockReturnValue(new Promise(() => {}));
     await open([log("l1", "Run")]);
     await click(button("Post"));
-    expect(document.body.querySelector('[role="alert"]')).not.toBeNull();
-    expect(onClose).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
   });
 });

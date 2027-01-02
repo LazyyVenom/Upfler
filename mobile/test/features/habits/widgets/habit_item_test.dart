@@ -10,6 +10,7 @@ import 'package:upfler_mobile/features/habits/widgets/story_progress_ring.dart';
 import 'package:upfler_mobile/shared/theme/accents.dart';
 import 'package:upfler_mobile/shared/theme/theme_controller.dart';
 import 'package:upfler_mobile/shared/widgets/ui_button.dart';
+import 'package:upfler_mobile/shared/widgets/ui_toast.dart';
 
 import '../../../support/fake_responder_adapter.dart';
 import '../../../support/test_app.dart';
@@ -68,6 +69,7 @@ Future<GoRouter> _pump(
       child: MaterialApp.router(
         theme: themeFor(Brightness.light, AccentId.indigo),
         routerConfig: router,
+        builder: (context, child) => UiToastHost(child: child!),
       ),
     ),
   );

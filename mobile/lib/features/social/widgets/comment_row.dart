@@ -10,6 +10,7 @@ import 'package:upfler_mobile/features/moderation/models/report_target.dart';
 import 'package:upfler_mobile/features/moderation/widgets/moderation_menu_button.dart';
 import 'package:upfler_mobile/features/social/models/post_comment.dart';
 import 'package:upfler_mobile/features/social/providers/post_comments_provider.dart';
+import 'package:upfler_mobile/features/social/utils/drafts.dart';
 import 'package:upfler_mobile/features/social/utils/social_actions.dart';
 import 'package:upfler_mobile/features/social/widgets/mention_text.dart';
 import 'package:upfler_mobile/shared/layout/tab_paths.dart';
@@ -39,6 +40,7 @@ class CommentRow extends ConsumerWidget {
       postCommentsProvider(comment.postId)
           .select((s) => s.openThreads.contains(comment.id)),
     );
+    final canAct = me != null && !comment.isSending;
     void openAuthor() => context.push(authorPath);
 
     final row = Padding(
@@ -98,7 +100,7 @@ class CommentRow extends ConsumerWidget {
                   spacing: UiSpace.s4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    if (me != null || comment.likesCount > 0)
+                    if (canAct || comment.likesCount > 0)
                       _CommentLink(
                         key: ValueKey('comment-like-${comment.id}'),
                         label: comment.likesCount > 0
@@ -119,7 +121,7 @@ class CommentRow extends ConsumerWidget {
                                 failure: 'Could not update like',
                               ),
                       ),
-                    if (me != null)
+                    if (canAct)
                       _CommentLink(
                         label: 'Reply',
                         semanticLabel: 'Reply to ${author.name}',
@@ -151,8 +153,7 @@ class CommentRow extends ConsumerWidget {
               size: UiButtonSize.xs,
               onPressed: () => _confirmDelete(context, ref),
             )
-          else if (me != null &&
-              me.toLowerCase() != author.username.toLowerCase())
+          else if (canAct && me.toLowerCase() != author.username.toLowerCase())
             ModerationMenuButton(
               key: ValueKey('comment-more-${comment.id}'),
               username: author.username,
@@ -163,6 +164,7 @@ class CommentRow extends ConsumerWidget {
         ],
       ),
     );
+    if (comment.isSending) return Opacity(opacity: 0.6, child: row);
     if (!open || replies.isEmpty) return row;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -15,6 +15,7 @@ import 'package:upfler_mobile/features/social/models/feed_filter.dart';
 import 'package:upfler_mobile/features/social/providers/social_feed_provider.dart';
 import 'package:upfler_mobile/features/social/widgets/create_post_sheet.dart';
 import 'package:upfler_mobile/features/social/widgets/feed_post_card.dart';
+import 'package:upfler_mobile/features/social/widgets/outbox_post_card.dart';
 import 'package:upfler_mobile/shared/theme/ui.dart';
 import 'package:upfler_mobile/shared/widgets/ui_empty_state.dart';
 import 'package:upfler_mobile/shared/widgets/ui_tabs.dart';
@@ -55,6 +56,7 @@ class _UserFeedSliversState extends ConsumerState<UserFeedSlivers> {
       socialFeedProvider.select(
         (s) => (
           posts: s.posts,
+          outbox: s.outbox,
           total: s.total,
           loading: s.loading,
           error: s.error,
@@ -75,6 +77,7 @@ class _UserFeedSliversState extends ConsumerState<UserFeedSlivers> {
         : const <HabitTemplate>[];
     final suggestionsIndex = math.min(_suggestionsAfterPost, posts.length) - 1;
     final hasMore = posts.length < state.total;
+    final isEmpty = posts.isEmpty && state.outbox.isEmpty;
 
     return SliverMainAxisGroup(
       slivers: [
@@ -93,6 +96,17 @@ class _UserFeedSliversState extends ConsumerState<UserFeedSlivers> {
           ),
         ),
         const SliverToBoxAdapter(child: SizedBox(height: UiSpace.s4)),
+        if (state.outbox.isNotEmpty)
+          SliverList.list(
+            children: [
+              for (final entry in state.outbox)
+                Padding(
+                  key: ValueKey(entry.id),
+                  padding: const EdgeInsets.only(bottom: UiSpace.s4),
+                  child: OutboxPostCard(entry: entry),
+                ),
+            ],
+          ),
         if (state.loading && posts.isEmpty)
           const SliverToBoxAdapter(
             child: UiSwipeSlide(
@@ -140,7 +154,7 @@ class _UserFeedSliversState extends ConsumerState<UserFeedSlivers> {
               );
             },
           )
-        else
+        else if (isEmpty)
           const SliverToBoxAdapter(child: UiSwipeSlide(child: _EmptyFeed())),
         const SliverToBoxAdapter(child: SizedBox(height: UiSpace.s6)),
       ],

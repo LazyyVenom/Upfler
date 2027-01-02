@@ -33,6 +33,7 @@ void announceRewards(
   BuildContext context,
   RewardSummary? rewards, {
   bool anchored = true,
+  OverlayState? into,
 }) {
   if (rewards == null || !context.mounted) {
     return;
@@ -46,5 +47,6 @@ void announceRewards(
     items: items,
     emphasized: rewards.leveledUp,
     anchored: anchored,
+    into: into,
   );
 }

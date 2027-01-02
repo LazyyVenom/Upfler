@@ -49,16 +49,27 @@ class HabitLogsController extends AsyncNotifier<List<HabitLogListItem>> {
 
   Future<void> remove(String logId) async {
     final user = ref.read(currentUsernameProvider);
-    await ref.read(habitLogsRepositoryProvider).remove(logId);
+    final before = state.value ?? const <HabitLogListItem>[];
+    state = AsyncData([
+      for (final log in before)
+        if (log.id != logId) log,
+    ]);
+    try {
+      await ref.read(habitLogsRepositoryProvider).remove(logId);
+    } catch (_) {
+      if (ref.isCurrentUser(user)) {
+        final ids = {logId, for (final log in state.value ?? before) log.id};
+        state = AsyncData([
+          for (final log in before)
+            if (ids.contains(log.id)) log,
+        ]);
+      }
+      rethrow;
+    }
     ref.track(AnalyticsEvents.habitLogUndone, {
       AnalyticsProps.templateId: templateId,
     });
     if (!ref.isCurrentUser(user)) return;
-    final current = state.value ?? const <HabitLogListItem>[];
-    state = AsyncData([
-      for (final log in current)
-        if (log.id != logId) log,
-    ]);
     ref.invalidate(myHabitsProvider);
     ref.invalidate(habitStatsProvider);
   }

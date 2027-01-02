@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:upfler_mobile/core/analytics/analytics.dart';
@@ -11,9 +12,14 @@ import 'package:upfler_mobile/features/social/data/social_repository.dart';
 import 'package:upfler_mobile/features/social/models/create_post_request.dart';
 import 'package:upfler_mobile/features/social/models/feed_filter.dart';
 import 'package:upfler_mobile/features/social/models/feed_post.dart';
+import 'package:upfler_mobile/features/social/models/outbox_post.dart';
+import 'package:upfler_mobile/features/social/models/post_attachment.dart';
+import 'package:upfler_mobile/features/social/models/post_snapshot.dart';
 import 'package:upfler_mobile/features/social/models/reaction_helpers.dart';
 import 'package:upfler_mobile/features/social/models/reaction_type.dart';
 import 'package:upfler_mobile/features/social/providers/social_feed_state.dart';
+import 'package:upfler_mobile/features/social/utils/drafts.dart';
+import 'package:upfler_mobile/shared/utils/clock.dart';
 
 const socialFeedPageSize = 20;
 
@@ -238,14 +244,92 @@ class SocialFeedNotifier extends Notifier<SocialFeedState> {
     }
   }
 
-  Future<void> addPost(CreatePostRequest request, {int todayCount = 0}) async {
-    _filterCache.clear();
+  Future<void> addPost(
+    CreatePostRequest request, {
+    int todayCount = 0,
+    List<PostSnapshot> snapshots = const [],
+  }) {
+    final entry = OutboxPost(
+      post: _draft(request, snapshots),
+      request: request,
+      todayCount: todayCount,
+    );
+    state = state.copyWith(outbox: [entry, ...state.outbox]);
+    return _send(entry);
+  }
+
+  Future<void> retryPost(String id) async {
+    for (final entry in state.outbox) {
+      if (entry.id == id && entry.failed) return _send(entry);
+    }
+  }
+
+  void discardPost(String id) {
+    state = state.copyWith(
+      outbox: [
+        for (final entry in state.outbox)
+          if (entry.id != id) entry,
+      ],
+    );
+  }
+
+  FeedPost _draft(CreatePostRequest request, List<PostSnapshot> snapshots) {
+    final id = newDraftId();
+    final now = ref.read(clockProvider)();
+    final author = currentAuthor(ref);
+    final known = [
+      ...state.posts,
+      ...state.userPosts,
+    ].where((post) => post.author.username == author.username).firstOrNull;
+    return FeedPost(
+      id: id,
+      userId: '',
+      title: request.title,
+      content: request.content,
+      publishingType: request.publishingType,
+      createdAt: now,
+      author: known?.author ?? author,
+      attachments: [
+        for (final (index, attachment) in request.attachments.indexed)
+          PostAttachment(
+            id: '$id-$index',
+            attachmentType: attachment.attachmentType,
+            habitLogId: attachment.habitLogId,
+            learningId: attachment.learningId,
+            goalId: attachment.goalId,
+            taskId: attachment.taskId,
+            snapshotData: snapshots.elementAtOrNull(index),
+            createdAt: now,
+          ),
+      ],
+    );
+  }
+
+  void _setFailed(String id, bool failed) {
+    state = state.copyWith(
+      outbox: [
+        for (final entry in state.outbox)
+          entry.id == id ? entry.withFailed(failed) : entry,
+      ],
+    );
+  }
+
+  Future<void> _send(OutboxPost entry) async {
+    final request = entry.request;
     final username = ref.read(currentUsernameProvider);
-    final created = await _social.createPost(request);
+    _setFailed(entry.id, false);
+    final FeedPost created;
+    try {
+      created = await _social.createPost(request);
+    } catch (_) {
+      if (_stillSignedInAs(username)) _setFailed(entry.id, true);
+      rethrow;
+    }
+    _filterCache.clear();
     ref.track(AnalyticsEvents.postCreated, {
       AnalyticsProps.hasAttachment: request.attachments.isNotEmpty,
       AnalyticsProps.attachmentCount: request.attachments.length,
-      AnalyticsProps.todayCount: todayCount,
+      AnalyticsProps.todayCount: entry.todayCount,
       AnalyticsProps.hasDetails: request.content.isNotEmpty,
       AnalyticsProps.publishingType: request.publishingType.name,
     });
@@ -257,15 +341,20 @@ class SocialFeedNotifier extends Notifier<SocialFeedState> {
       }
     }
     if (!_stillSignedInAs(username)) return;
-    final ownList =
+    discardPost(entry.id);
+    bool listed(List<FeedPost> posts) =>
+        posts.any((post) => post.id == created.id);
+    final inFeed = listed(state.posts);
+    final addToOwn =
         username != null &&
         state.userPostsKey == username &&
-        _userPostsExclude == null;
+        _userPostsExclude == null &&
+        !listed(state.userPosts);
     state = state.copyWith(
-      posts: [created, ...state.posts],
-      total: state.total + 1,
-      userPosts: ownList ? [created, ...state.userPosts] : null,
-      userPostsTotal: ownList ? state.userPostsTotal + 1 : null,
+      posts: inFeed ? null : [created, ...state.posts],
+      total: inFeed ? null : state.total + 1,
+      userPosts: addToOwn ? [created, ...state.userPosts] : null,
+      userPostsTotal: addToOwn ? state.userPostsTotal + 1 : null,
     );
     if (state.loading) unawaited(fetchFeed());
   }
@@ -310,37 +399,38 @@ class SocialFeedNotifier extends Notifier<SocialFeedState> {
 
   Future<void> deletePost(String postId) async {
     _filterCache.clear();
-    final index = state.posts.indexWhere((post) => post.id == postId);
-    final target = index == -1 ? null : state.posts[index];
-    if (target != null) {
-      state = state.copyWith(
-        posts: state.posts.where((post) => post.id != postId).toList(),
-        total: state.total > 0 ? state.total - 1 : 0,
-      );
-    }
+    final feed = state.posts;
+    final own = state.userPosts;
     final username = ref.read(currentUsernameProvider);
+    _setLists(_without(feed, postId), _without(own, postId));
     try {
       await _social.deletePost(postId);
       if (!_stillSignedInAs(username)) return;
-      final listed = state.userPosts.any((post) => post.id == postId);
       state = state.copyWith(
         detailPosts: _withEntry(state.detailPosts, postId, null),
-        userPosts: state.userPosts.where((post) => post.id != postId).toList(),
-        userPostsTotal: listed && state.userPostsTotal > 0
-            ? state.userPostsTotal - 1
-            : null,
       );
       if (state.loading) unawaited(fetchFeed());
     } catch (_) {
-      if (_stillSignedInAs(username) &&
-          target != null &&
-          !state.posts.any((post) => post.id == postId)) {
-        final posts = [...state.posts];
-        posts.insert(index.clamp(0, posts.length), target);
-        state = state.copyWith(posts: posts, total: state.total + 1);
+      if (_stillSignedInAs(username)) {
+        _setLists(
+          _restored(state.posts, feed, postId),
+          _restored(state.userPosts, own, postId),
+        );
       }
       rethrow;
     }
+  }
+
+  void _setLists(List<FeedPost> posts, List<FeedPost> userPosts) {
+    state = state.copyWith(
+      posts: posts,
+      total: math.max(0, state.total + posts.length - state.posts.length),
+      userPosts: userPosts,
+      userPostsTotal: math.max(
+        0,
+        state.userPostsTotal + userPosts.length - state.userPosts.length,
+      ),
+    );
   }
 
   Future<void> toggleBookmark(String postId) async {
@@ -422,6 +512,21 @@ class SocialFeedNotifier extends Notifier<SocialFeedState> {
           : _withEntry(state.detailPosts, postId, update(detail)),
     );
   }
+}
+
+List<FeedPost> _without(List<FeedPost> posts, String postId) => [
+  for (final post in posts)
+    if (post.id != postId) post,
+];
+
+List<FeedPost> _restored(
+  List<FeedPost> now,
+  List<FeedPost> before,
+  String postId,
+) {
+  final index = before.indexWhere((post) => post.id == postId);
+  if (index == -1 || now.any((post) => post.id == postId)) return now;
+  return [...now]..insert(index.clamp(0, now.length), before[index]);
 }
 
 Map<String, T> _withEntry<T extends Object>(

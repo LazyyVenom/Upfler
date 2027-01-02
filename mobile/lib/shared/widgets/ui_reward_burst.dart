@@ -35,9 +35,10 @@ class UiRewardBurst extends StatefulWidget {
     required List<UiRewardBurstItem> items,
     bool emphasized = false,
     bool anchored = true,
+    OverlayState? into,
   }) {
     if (items.isEmpty || !context.mounted) return;
-    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    final overlay = into ?? Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return;
     final overlayBox = overlay.context.findRenderObject();
     if (overlayBox is! RenderBox || !overlayBox.hasSize) return;

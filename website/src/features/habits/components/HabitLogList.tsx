@@ -49,7 +49,6 @@ export const HabitLogList: React.FC<HabitLogListProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [loadFailure, setLoadFailure] = useState<FailureKind | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -72,18 +71,16 @@ export const HabitLogList: React.FC<HabitLogListProps> = ({
   }, [templateId, days, userHabits, today, attempt]);
 
   const handleDelete = async (logId: string) => {
-    if (deletingId) return;
-    setDeletingId(logId);
+    const before = logs ?? [];
+    setLogs(before.filter((l) => l.id !== logId));
     setError(null);
     try {
       await deleteHabitLog(logId);
       track("habit_log_undone", { template_id: templateId });
-      setLogs((prev) => prev?.filter((l) => l.id !== logId) ?? null);
       void fetchUserHabit();
     } catch (err) {
+      setLogs((prev) => before.filter((l) => l.id === logId || prev?.some((p) => p.id === l.id)));
       setError(getApiError(err, "Failed to delete log"));
-    } finally {
-      setDeletingId(null);
     }
   };
 
@@ -116,10 +113,9 @@ export const HabitLogList: React.FC<HabitLogListProps> = ({
           <button
             type="button"
             onClick={() => void handleDelete(log.id)}
-            disabled={deletingId !== null}
             title="Delete log"
             aria-label="Delete log"
-            className="size-11 lg:size-8 -mr-3.5 lg:-mr-2 flex items-center justify-center rounded-lg text-ui-text-muted/70 hover:text-ui-danger hover:bg-ui-danger/10 transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+            className="size-11 lg:size-8 -mr-3.5 lg:-mr-2 flex items-center justify-center rounded-lg text-ui-text-muted/70 hover:text-ui-danger hover:bg-ui-danger/10 transition-colors cursor-pointer shrink-0"
           >
             <FaTrash size={11} />
           </button>

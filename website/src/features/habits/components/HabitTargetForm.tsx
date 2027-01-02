@@ -3,7 +3,6 @@ import { Button } from "@/shared/components/Button";
 import { VisibilityToggle } from "@/shared/components/Tabs";
 import { PublishingType } from "@/shared/types/publishing_types";
 import type { TargetTypeApi } from "@/core/api/types";
-import { getApiError } from "@/core/api/errors";
 
 export interface HabitTargetValues {
   targetValue: number;
@@ -16,7 +15,7 @@ interface HabitTargetFormProps {
   unitSuffix: string;
   submitLabel: string;
   submitIcon?: React.ReactNode;
-  onSubmit: (values: HabitTargetValues) => Promise<void>;
+  onSubmit: (values: HabitTargetValues) => void;
   onCancel?: () => void;
   autoFocus?: boolean;
 }
@@ -42,23 +41,12 @@ export const HabitTargetForm: React.FC<HabitTargetFormProps> = ({
   const [publishingType, setPublishingType] = useState<PublishingType>(
     initial?.publishingType ?? PublishingType.PUBLIC,
   );
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const targetMissing = !(Number(targetValue) > 0);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const value = Number(targetValue);
-    if (!(value > 0) || submitting) return;
-    setSubmitting(true);
-    setError(null);
-    try {
-      await onSubmit({ targetValue: value, targetType, publishingType });
-    } catch (err) {
-      setError(getApiError(err, "Failed to save habit"));
-    } finally {
-      setSubmitting(false);
-    }
+    if (value > 0) onSubmit({ targetValue: value, targetType, publishingType });
   };
 
   return (
@@ -109,8 +97,6 @@ export const HabitTargetForm: React.FC<HabitTargetFormProps> = ({
         <VisibilityToggle value={publishingType} onChange={setPublishingType} />
       </div>
 
-      {error && <p className="text-xs text-ui-danger">{error}</p>}
-
       <div className="flex items-center justify-end gap-2 pt-2">
         {onCancel && (
           <Button type="button" variant="outline" size="sm" onClick={onCancel}>
@@ -122,7 +108,6 @@ export const HabitTargetForm: React.FC<HabitTargetFormProps> = ({
           size={onCancel ? "sm" : "md"}
           fullWidth={!onCancel}
           disabled={targetMissing}
-          isLoading={submitting}
           rightIcon={submitIcon}
         >
           {submitLabel}

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:upfler_mobile/core/analytics/analytics.dart';
@@ -7,6 +9,7 @@ import 'package:upfler_mobile/features/social/models/post_comment.dart';
 import 'package:upfler_mobile/features/social/providers/post_comments_provider.dart';
 import 'package:upfler_mobile/features/social/providers/post_comments_state.dart';
 import 'package:upfler_mobile/features/social/providers/social_feed_provider.dart';
+import 'package:upfler_mobile/features/social/utils/drafts.dart';
 
 import '../../../support/fake_analytics.dart';
 import '../../../support/fake_responder_adapter.dart';
@@ -232,5 +235,46 @@ void main() {
     await notifier.remove('a');
     expect(read().items.map((c) => c.id), ['b']);
     expect(read().total, 1);
+  });
+
+  test('a comment shows at once, then the saved one takes its place', () async {
+    final saved = Completer<(int, Object?)>();
+    final adapter = FakeResponderAdapter((options) {
+      if (options.method == 'POST') return saved.future;
+      return (200, commentPageJson([commentJson(id: 'c1')]));
+    });
+    final container = _container(adapter);
+    final notifier = await _loaded(container);
+    PostCommentsState read() => container.read(postCommentsProvider('post-1'));
+
+    final adding = notifier.add('Hello');
+    expect(read().items.last.content, 'Hello');
+    expect(read().items.last.isSending, isTrue);
+    expect(read().total, 2);
+
+    await notifier.load();
+    expect(read().items.last.isSending, isTrue);
+    expect(read().total, 2);
+
+    saved.complete((201, commentJson(id: 'mine', username: demoUsername)));
+    await adding;
+    expect(read().items.map((c) => c.id), ['c1', 'mine']);
+    expect(read().total, 2);
+  });
+
+  test('a comment that fails goes away and keeps its reply target', () async {
+    final adapter = FakeResponderAdapter((options) {
+      if (options.method == 'POST') return (500, {'detail': 'down'});
+      return (200, commentPageJson([commentJson(id: 'c1')]));
+    });
+    final container = _container(adapter);
+    final notifier = await _loaded(container);
+    PostCommentsState read() => container.read(postCommentsProvider('post-1'));
+    notifier.replyTo(read().items.single);
+
+    await expectLater(notifier.add('Hello'), throwsA(anything));
+    expect(read().items.map((c) => c.id), ['c1']);
+    expect(read().total, 1);
+    expect(read().replyTo?.id, 'c1');
   });
 }

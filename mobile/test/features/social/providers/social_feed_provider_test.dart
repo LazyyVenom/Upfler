@@ -378,4 +378,63 @@ void main() {
 
     expect(analytics.events, isEmpty);
   });
+
+  test('a post waits in the outbox and can be sent again', () async {
+    var down = true;
+    final adapter = FakeResponderAdapter((options) {
+      if (options.method == 'GET') {
+        return (200, pageJson([postJson(id: 'a')]));
+      }
+      if (down) return (500, {'detail': 'down'});
+      return (200, postJson(id: 'new', content: 'Fresh'));
+    });
+    final container = _container(adapter);
+    final notifier = container.read(socialFeedProvider.notifier);
+    await notifier.fetchFeed();
+
+    final sending = notifier.addPost(const CreatePostRequest(content: 'Fresh'));
+    final waiting = container.read(socialFeedProvider).outbox.single;
+    expect(waiting.post.content, 'Fresh');
+    expect(waiting.failed, isFalse);
+    await expectLater(sending, throwsA(anything));
+    expect(container.read(socialFeedProvider).outbox.single.failed, isTrue);
+
+    down = false;
+    await notifier.retryPost(waiting.id);
+    final state = container.read(socialFeedProvider);
+    expect(state.outbox, isEmpty);
+    expect(state.posts.map((p) => p.id), ['new', 'a']);
+  });
+
+  test('a failed delete puts the post back in both lists', () async {
+    final deleting = Completer<(int, Object?)>();
+    final adapter = FakeResponderAdapter((options) {
+      if (options.method == 'DELETE') return deleting.future;
+      return (200, pageJson([postJson(id: 'a'), postJson(id: 'b')]));
+    });
+    final container = _container(adapter);
+    final notifier = container.read(socialFeedProvider.notifier);
+    await notifier.fetchFeed();
+    await notifier.fetchUserPosts('ada', size: 10);
+    List<List<String>> ids() {
+      final state = container.read(socialFeedProvider);
+      return [
+        [for (final post in state.posts) post.id],
+        [for (final post in state.userPosts) post.id],
+      ];
+    }
+
+    final failure = expectLater(notifier.deletePost('a'), throwsA(anything));
+    expect(ids(), [
+      ['b'],
+      ['b'],
+    ]);
+    deleting.complete((500, {'detail': 'down'}));
+    await failure;
+    expect(ids(), [
+      ['a', 'b'],
+      ['a', 'b'],
+    ]);
+    expect(container.read(socialFeedProvider).total, 2);
+  });
 }

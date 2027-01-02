@@ -6,15 +6,16 @@ import { apiPath } from "@/core/api/path";
 type HabitLogStatus = "COMPLETE" | "INCOMPLETE" | "SKIPPED";
 type LogMode = "SET" | "INCREMENT";
 
-interface HabitLogPayload {
+export interface HabitLogPayload {
   template_id: string;
   value: number;
   date: string;
   log_note?: string | null;
   mode?: LogMode;
+  client_request_id?: string;
 }
 
-interface HabitLogResponse {
+export interface HabitLogResponse {
   id: string;
   template_id: string;
   value: number;

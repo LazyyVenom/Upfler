@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:upfler_mobile/features/social/models/feed_filter.dart';
 import 'package:upfler_mobile/features/social/models/feed_post.dart';
+import 'package:upfler_mobile/features/social/models/outbox_post.dart';
 
 const _unset = Object();
 
@@ -8,6 +9,7 @@ const _unset = Object();
 class SocialFeedState {
   const SocialFeedState({
     this.posts = const [],
+    this.outbox = const [],
     this.filter = FeedFilter.all,
     this.total = 0,
     this.loading = false,
@@ -22,6 +24,7 @@ class SocialFeedState {
   });
 
   final List<FeedPost> posts;
+  final List<OutboxPost> outbox;
   final FeedFilter filter;
   final int total;
   final bool loading;
@@ -36,6 +39,7 @@ class SocialFeedState {
 
   SocialFeedState copyWith({
     List<FeedPost>? posts,
+    List<OutboxPost>? outbox,
     FeedFilter? filter,
     int? total,
     bool? loading,
@@ -50,6 +54,7 @@ class SocialFeedState {
   }) {
     return SocialFeedState(
       posts: posts ?? this.posts,
+      outbox: outbox ?? this.outbox,
       filter: filter ?? this.filter,
       total: total ?? this.total,
       loading: loading ?? this.loading,

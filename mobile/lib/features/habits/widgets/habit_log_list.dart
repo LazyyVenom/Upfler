@@ -26,15 +26,12 @@ class HabitLogList extends ConsumerStatefulWidget {
 }
 
 class _HabitLogListState extends ConsumerState<HabitLogList> {
-  String? _deletingId;
+  final Set<String> _deleted = {};
   String? _error;
 
   Future<void> _delete(String logId) async {
-    if (_deletingId != null) {
-      return;
-    }
     setState(() {
-      _deletingId = logId;
+      _deleted.add(logId);
       _error = null;
     });
     try {
@@ -42,14 +39,13 @@ class _HabitLogListState extends ConsumerState<HabitLogList> {
           .read(myHabitsProvider.notifier)
           .removeLog(logId, templateId: widget.templateId);
     } on Object catch (error) {
-      if (!mounted || isCancelled(error)) {
-        return;
-      }
-      setState(() => _error = apiErrorMessage(error, 'Failed to delete log'));
-    } finally {
-      if (mounted) {
-        setState(() => _deletingId = null);
-      }
+      if (!mounted) return;
+      setState(() {
+        _deleted.remove(logId);
+        if (!isCancelled(error)) {
+          _error = apiErrorMessage(error, 'Failed to delete log');
+        }
+      });
     }
   }
 
@@ -75,7 +71,8 @@ class _HabitLogListState extends ConsumerState<HabitLogList> {
         error: error,
         onRetry: () => ref.invalidate(provider),
       ),
-      data: (items) {
+      data: (all) {
+        final items = all.where((log) => !_deleted.contains(log.id)).toList();
         if (items.isEmpty) {
           return const SizedBox.shrink();
         }
@@ -87,8 +84,6 @@ class _HabitLogListState extends ConsumerState<HabitLogList> {
                 key: ValueKey(log.id),
                 log: log,
                 unit: widget.unitAbbreviation ?? '',
-                deleting: _deletingId == log.id,
-                disabled: _deletingId != null,
                 onDelete: () => _delete(log.id),
               ),
             ],

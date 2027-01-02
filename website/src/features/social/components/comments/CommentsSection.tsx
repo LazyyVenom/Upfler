@@ -28,6 +28,7 @@ import {
   type CommentLikes,
   type PostComment,
 } from "../../types/comment";
+import { currentAuthor } from "../../utils/drafts";
 import { CommentThread } from "./CommentThread";
 import { CommentComposer } from "./CommentComposer";
 
@@ -38,6 +39,33 @@ function withThread(open: ReadonlySet<string>, id: string): ReadonlySet<string> 
 function mergeComments(prev: PostComment[], next: PostComment[]): PostComment[] {
   const seen = new Set(prev.map((c) => c.id));
   return [...prev, ...next.filter((c) => !seen.has(c.id))];
+}
+
+function restoreComments(before: PostComment[], now: PostComment[], id: string): PostComment[] {
+  const current = new Map(now.map((c) => [c.id, c]));
+  const known = new Set(before.map((c) => c.id));
+  return [
+    ...before.flatMap((c) =>
+      c.id === id || c.parent_id === id ? [c] : (current.get(c.id) ?? []),
+    ),
+    ...now.filter((c) => !known.has(c.id)),
+  ];
+}
+
+function draftComment(postId: string, text: string, target: PostComment | null): PostComment {
+  return {
+    id: crypto.randomUUID(),
+    post_id: postId,
+    parent_id: target ? (target.parent_id ?? target.id) : null,
+    content: text,
+    mentions: [],
+    created_at: new Date().toISOString(),
+    author: currentAuthor(),
+    can_delete: false,
+    likes_count: 0,
+    liked: false,
+    sending: true,
+  };
 }
 
 export function CommentsSection({ postId }: { postId: string }) {
@@ -70,10 +98,11 @@ export function CommentsSection({ postId }: { postId: string }) {
         const res = await listComments(postId, nextPage);
         if (id !== requestId.current) return;
         const prev = itemsRef.current;
-        const merged = nextPage === 1 ? res.items : mergeComments(prev, res.items);
+        const sending = prev.filter((c) => c.sending);
+        const merged = nextPage === 1 ? mergeComments(res.items, sending) : mergeComments(prev, res.items);
         const exhausted = nextPage > 1 && merged.length === prev.length;
         setItems(merged);
-        setTotal(exhausted ? merged.length : res.total);
+        setTotal(exhausted ? merged.length : res.total + sending.length);
       } catch (err) {
         if (id !== requestId.current) return;
         setFailure(failureKindFromError(err));
@@ -129,41 +158,54 @@ export function CommentsSection({ postId }: { postId: string }) {
     setReplyTo(target);
   };
 
+  const dropComment = (id: string) => {
+    setItems((prev) => prev.filter((c) => c.id !== id));
+    setTotal((n) => Math.max(0, n - 1));
+    adjustCommentsCount(postId, -1);
+  };
+
   const handleCreate = async (text: string): Promise<void> => {
+    const target = replyTo;
+    const draft = draftComment(postId, text, target);
+    const threadId = draft.parent_id;
+    if (threadId) setOpenThreads((open) => withThread(open, threadId));
+    setReplyTo(null);
+    setContent("");
+    setItems((prev) => [...prev, draft]);
+    setTotal((n) => n + 1);
+    adjustCommentsCount(postId, 1);
+    requestAnimationFrame(() =>
+      document.getElementById(commentAnchor(draft.id))?.scrollIntoView({ block: "nearest" }),
+    );
     try {
-      const created = await createComment(postId, text, replyTo?.id);
-      const threadId = created.parent_id;
-      if (threadId) setOpenThreads((open) => withThread(open, threadId));
-      setReplyTo(null);
-      setContent("");
-      setItems((prev) => mergeComments(prev, [created]));
-      setTotal((n) => n + 1);
-      adjustCommentsCount(postId, 1);
-      requestAnimationFrame(() =>
-        document
-          .getElementById(commentAnchor(created.id))
-          ?.scrollIntoView({ block: "nearest" }),
-      );
+      const created = await createComment(postId, text, target?.id);
+      if (itemsRef.current.some((c) => c.id === created.id)) dropComment(draft.id);
+      else setItems((prev) => prev.map((c) => (c.id === draft.id ? created : c)));
     } catch (err) {
+      dropComment(draft.id);
+      setContent((current) => [text, current].filter((part) => part.trim()).join("\n"));
+      setReplyTo((current) => current ?? target);
       useToastStore.getState().push({ text: getApiError(err, "Could not post comment") });
     }
   };
 
-  const handleDelete = async (comment: PostComment): Promise<boolean> => {
+  const handleDelete = async (comment: PostComment): Promise<void> => {
+    const before = itemsRef.current;
+    const kept = before.filter((c) => c.id !== comment.id && c.parent_id !== comment.id);
+    const removed = before.length - kept.length;
+    setItems(kept);
+    setTotal((n) => Math.max(0, n - removed));
+    adjustCommentsCount(postId, -removed);
+    setReplyTo((target) => (kept.some((c) => c.id === target?.id) ? target : null));
     try {
       await deleteComment(comment.id);
-      const kept = itemsRef.current.filter(
-        (c) => c.id !== comment.id && c.parent_id !== comment.id,
-      );
-      const removed = itemsRef.current.length - kept.length;
-      setItems(kept);
-      setTotal((n) => Math.max(0, n - removed));
-      adjustCommentsCount(postId, -removed);
-      setReplyTo((target) => (kept.some((c) => c.id === target?.id) ? target : null));
-      return true;
     } catch (err) {
+      if (!itemsRef.current.some((c) => c.id === comment.id)) {
+        setItems((prev) => restoreComments(before, prev, comment.id));
+        setTotal((n) => n + removed);
+        adjustCommentsCount(postId, removed);
+      }
       useToastStore.getState().push({ text: getApiError(err, "Could not delete comment") });
-      return false;
     }
   };
 
@@ -242,7 +284,7 @@ export function CommentsSection({ postId }: { postId: string }) {
               myUsername={me}
               isLoggedIn={isLoggedIn && Boolean(me)}
               onToggle={() => toggleThread(comment.id)}
-              onDelete={handleDelete}
+              onDelete={(target) => void handleDelete(target)}
               onReply={changeReply}
               onLike={(target) => void handleLike(target)}
             />
@@ -271,7 +313,7 @@ export function CommentsSection({ postId }: { postId: string }) {
         onContentChange={setContent}
         replyTo={replyTo}
         onCancelReply={() => changeReply(null)}
-        onSubmit={handleCreate}
+        onSubmit={(text) => void handleCreate(text)}
       />
     </section>
   );
