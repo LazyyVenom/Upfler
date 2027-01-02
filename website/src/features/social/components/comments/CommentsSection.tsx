@@ -18,12 +18,14 @@ import {
   createComment,
   deleteComment,
   listComments,
+  setCommentLike,
 } from "../../services/commentsApi";
 import {
   COMMENT_ANCHOR_PREFIX,
   COMMENT_INPUT_ID,
   COMMENTS_ANCHOR,
   commentAnchor,
+  type CommentLikes,
   type PostComment,
 } from "../../types/comment";
 import { CommentThread } from "./CommentThread";
@@ -46,6 +48,7 @@ export function CommentsSection({ postId }: { postId: string }) {
   const adjustCommentsCount = useSocialFeedStore((s) => s.adjustCommentsCount);
   const sectionRef = useRef<HTMLElement>(null);
   const requestId = useRef(0);
+  const liking = useRef(new Set<string>());
   const [items, setItems] = useState<PostComment[]>([]);
   const itemsRef = useRef<PostComment[]>([]);
   itemsRef.current = items;
@@ -164,6 +167,27 @@ export function CommentsSection({ postId }: { postId: string }) {
     }
   };
 
+  const applyLikes = (id: string, { liked, likes_count }: CommentLikes) =>
+    setItems((prev) => prev.map((c) => (c.id === id ? { ...c, liked, likes_count } : c)));
+
+  const handleLike = async (comment: PostComment): Promise<void> => {
+    if (liking.current.has(comment.id)) return;
+    liking.current.add(comment.id);
+    const liked = !comment.liked;
+    applyLikes(comment.id, {
+      liked,
+      likes_count: Math.max(0, comment.likes_count + (liked ? 1 : -1)),
+    });
+    try {
+      applyLikes(comment.id, await setCommentLike(comment.id, liked));
+    } catch (err) {
+      applyLikes(comment.id, comment);
+      useToastStore.getState().push({ text: getApiError(err, "Could not update like") });
+    } finally {
+      liking.current.delete(comment.id);
+    }
+  };
+
   const me = myUsername?.toLowerCase();
   const { roots, repliesOf } = useMemo(() => {
     const ids = new Set(items.map((c) => c.id));
@@ -220,6 +244,7 @@ export function CommentsSection({ postId }: { postId: string }) {
               onToggle={() => toggleThread(comment.id)}
               onDelete={handleDelete}
               onReply={changeReply}
+              onLike={(target) => void handleLike(target)}
             />
           ))}
         </ul>

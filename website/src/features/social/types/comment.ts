@@ -15,7 +15,11 @@ export interface PostComment {
   created_at: string;
   author: CommentAuthor;
   can_delete: boolean;
+  likes_count: number;
+  liked: boolean;
 }
+
+export type CommentLikes = Pick<PostComment, "likes_count" | "liked">;
 
 export interface CommentList {
   items: PostComment[];

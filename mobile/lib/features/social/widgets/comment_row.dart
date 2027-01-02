@@ -10,6 +10,7 @@ import 'package:upfler_mobile/features/moderation/models/report_target.dart';
 import 'package:upfler_mobile/features/moderation/widgets/moderation_menu_button.dart';
 import 'package:upfler_mobile/features/social/models/post_comment.dart';
 import 'package:upfler_mobile/features/social/providers/post_comments_provider.dart';
+import 'package:upfler_mobile/features/social/utils/social_actions.dart';
 import 'package:upfler_mobile/features/social/widgets/mention_text.dart';
 import 'package:upfler_mobile/shared/layout/tab_paths.dart';
 import 'package:upfler_mobile/shared/theme/ui.dart';
@@ -95,7 +96,29 @@ class CommentRow extends ConsumerWidget {
                 ),
                 Wrap(
                   spacing: UiSpace.s4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
+                    if (me != null || comment.likesCount > 0)
+                      _CommentLink(
+                        key: ValueKey('comment-like-${comment.id}'),
+                        label: comment.likesCount > 0
+                            ? '${comment.likesCount}'
+                            : '',
+                        semanticLabel:
+                            '${comment.liked ? 'Unlike' : 'Like'} ${author.name}\'s comment, ${comment.likesCount} likes',
+                        icon: comment.liked
+                            ? FontAwesomeIcons.solidHeart
+                            : FontAwesomeIcons.heart,
+                        iconSize: UiIconSize.sm,
+                        active: comment.liked,
+                        onTap: me == null
+                            ? null
+                            : () => runSocialAction(
+                                context,
+                                () => notifier.toggleLike(comment),
+                                failure: 'Could not update like',
+                              ),
+                      ),
                     if (me != null)
                       _CommentLink(
                         label: 'Reply',
@@ -183,22 +206,28 @@ class CommentRow extends ConsumerWidget {
 
 class _CommentLink extends StatelessWidget {
   const _CommentLink({
+    super.key,
     required this.label,
     required this.onTap,
     this.semanticLabel,
     this.icon,
+    this.iconSize = UiIconSize.micro,
+    this.active = false,
   });
 
   final String label;
   final String? semanticLabel;
   final FaIconData? icon;
-  final VoidCallback onTap;
+  final double iconSize;
+  final bool active;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final ui = context.ui;
+    final color = active ? ui.text : ui.textMuted;
     return Semantics(
-      button: true,
+      button: onTap != null,
       label: semanticLabel ?? label,
       excludeSemantics: true,
       child: UiPressable(
@@ -210,13 +239,14 @@ class _CommentLink extends StatelessWidget {
             spacing: UiSpace.s1_5,
             children: [
               if (icon case final icon?)
-                FaIcon(icon, size: UiIconSize.micro, color: ui.textMuted),
-              UiText(
-                label,
-                size: UiTextSize.xs,
-                weight: UiWeight.semibold,
-                color: pressed ? ui.text : ui.textMuted,
-              ),
+                FaIcon(icon, size: iconSize, color: pressed ? ui.text : color),
+              if (label.isNotEmpty)
+                UiText(
+                  label,
+                  size: UiTextSize.xs,
+                  weight: UiWeight.semibold,
+                  color: pressed ? ui.text : color,
+                ),
             ],
           ),
         ),

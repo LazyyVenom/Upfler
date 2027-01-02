@@ -7,12 +7,13 @@ vi.mock("../../services/commentsApi", () => ({
   COMMENTS_PAGE_SIZE: 20,
   createComment: vi.fn(),
   deleteComment: vi.fn(),
+  setCommentLike: vi.fn(),
   listComments: vi.fn().mockResolvedValue({ items: [], total: 0 }),
 }));
 
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { useUserDataStore } from "@/features/profile/store/userDataStore";
-import { createComment, deleteComment, listComments } from "../../services/commentsApi";
+import { createComment, deleteComment, listComments, setCommentLike } from "../../services/commentsApi";
 import type { PostComment } from "../../types/comment";
 import { CommentsSection } from "./CommentsSection";
 
@@ -44,6 +45,8 @@ const comment = (id: string, parent_id: string | null = null): PostComment => ({
   created_at: "2027-01-01T10:00:00Z",
   author: { username: "asha", name: "Asha", avatar_url: null, level: 1, tier_name: "Scout" },
   can_delete: true,
+  likes_count: 0,
+  liked: false,
 });
 
 const button = (text: string) =>
@@ -68,6 +71,33 @@ describe("CommentsSection", () => {
   it("does not take focus when only viewing comments", async () => {
     await render();
     expect(document.activeElement).toBe(document.body);
+  });
+
+  describe("likes", () => {
+    const heart = () =>
+      container.querySelector<HTMLButtonElement>('button[aria-label="Like Asha\'s comment"]')!;
+    beforeEach(() => {
+      useUserDataStore.setState({ username: "demo" });
+      vi.mocked(listComments).mockResolvedValueOnce({ items: [comment("a")], total: 1 });
+    });
+    afterEach(() => useUserDataStore.setState({ username: "" }));
+
+    it("fill the heart and take the count from the server", async () => {
+      vi.mocked(setCommentLike).mockResolvedValueOnce({ liked: true, likes_count: 3 });
+      await render();
+      await click(heart());
+      expect(setCommentLike).toHaveBeenCalledWith("a", true);
+      expect(heart().getAttribute("aria-pressed")).toBe("true");
+      expect(heart().textContent).toBe("3");
+    });
+
+    it("go back when saving fails", async () => {
+      vi.mocked(setCommentLike).mockRejectedValueOnce(new Error("down"));
+      await render();
+      await click(heart());
+      expect(heart().getAttribute("aria-pressed")).toBe("false");
+      expect(heart().textContent).toBe("");
+    });
   });
 
   describe("replies", () => {

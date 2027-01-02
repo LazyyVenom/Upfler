@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:upfler_mobile/core/analytics/analytics.dart';
 import 'package:upfler_mobile/core/session/session_controller.dart';
 import 'package:upfler_mobile/features/social/data/social_repository.dart';
+import 'package:upfler_mobile/features/social/models/post_comment.dart';
 import 'package:upfler_mobile/features/social/providers/post_comments_provider.dart';
 import 'package:upfler_mobile/features/social/providers/post_comments_state.dart';
 import 'package:upfler_mobile/features/social/providers/social_feed_provider.dart';
@@ -172,6 +173,38 @@ void main() {
     final state = container.read(postCommentsProvider('post-1'));
     expect(state.items.map((c) => c.id), ['c1', 'c2']);
     expect(state.total, 2);
+  });
+
+  test('a like fills at once, then takes the saved count', () async {
+    final server = PagedCommentServer([commentJson(id: 'c1')]);
+    final container = _container(server.adapter);
+    final notifier = await _loaded(container);
+    PostComment current() =>
+        container.read(postCommentsProvider('post-1')).items.single;
+
+    final saving = notifier.toggleLike(current());
+    expect(current().liked, isTrue);
+    expect(current().likesCount, 1);
+    await saving;
+    expect(current().likesCount, 5);
+    expect(server.adapter.requests.last.method, 'PUT');
+
+    await notifier.toggleLike(current());
+    expect(current().liked, isFalse);
+    expect(server.adapter.requests.last.method, 'DELETE');
+  });
+
+  test('a failed like goes back', () async {
+    final adapter = FakeResponderAdapter((options) {
+      if (options.path.endsWith('/like')) return (500, {'detail': 'down'});
+      return (200, commentPageJson([commentJson(id: 'c1')]));
+    });
+    final container = _container(adapter);
+    final notifier = await _loaded(container);
+    final before = container.read(postCommentsProvider('post-1')).items.single;
+
+    await expectLater(notifier.toggleLike(before), throwsA(anything));
+    expect(container.read(postCommentsProvider('post-1')).items.single, before);
   });
 
   test('a reply joins its thread and goes away with its comment', () async {

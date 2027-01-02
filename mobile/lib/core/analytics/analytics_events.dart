@@ -14,6 +14,7 @@ abstract final class AnalyticsEvents {
   static const userFollowed = 'user_followed';
   static const userUnfollowed = 'user_unfollowed';
   static const reactionAdded = 'reaction_added';
+  static const commentLiked = 'comment_liked';
   static const commentCreated = 'comment_created';
   static const mentionInserted = 'mention_inserted';
   static const userLoggedIn = 'user_logged_in';

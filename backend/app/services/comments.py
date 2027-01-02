@@ -11,6 +11,7 @@ from app.models.notifications import NotificationType
 from app.models.posts import Post
 from app.models.users import User
 from app.schemas.social.comments import CommentCreate, CommentListResponse, CommentResponse
+from app.services.comment_likes import like_state
 from app.services.comment_visibility import listed_comment_clause
 from app.services.mentions import (
     can_view_post,
@@ -38,6 +39,7 @@ def _build_responses(
 ) -> list[CommentResponse]:
     comments = list(comments)
     level_of = _LevelLookup(db)
+    likes, liked = like_state(db, [comment.id for comment in comments], viewer_id)
     handles = visible_handles(db, (comment.mentions for comment in comments), viewer_id)
     return [
         CommentResponse(
@@ -49,6 +51,8 @@ def _build_responses(
             created_at=comment.created_at,
             author=author_info(comment.author, level_of),
             can_delete=viewer_id is not None and viewer_id in (comment.user_id, post.user_id),
+            likes_count=likes.get(comment.id, 0),
+            liked=comment.id in liked,
         )
         for comment in comments
     ]

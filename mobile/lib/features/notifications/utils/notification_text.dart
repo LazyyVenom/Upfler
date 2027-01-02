@@ -6,6 +6,10 @@ String notificationText(NotificationResponse item) {
   return switch (item.type) {
     NotificationType.follow => '$name followed you',
     NotificationType.reaction => '$name reacted to your post',
+    NotificationType.comment when item.payload?['like'] == true => _withSnippet(
+      '$name liked your comment',
+      item,
+    ),
     NotificationType.comment => _withSnippet(
       item.payload?['reply'] == true ? '$name replied' : '$name commented',
       item,

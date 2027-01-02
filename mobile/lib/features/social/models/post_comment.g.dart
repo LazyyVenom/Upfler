@@ -17,6 +17,8 @@ _PostComment _$PostCommentFromJson(Map<String, dynamic> json) => _PostComment(
   createdAt: DateTime.parse(json['created_at'] as String),
   author: PostAuthor.fromJson(json['author'] as Map<String, dynamic>),
   canDelete: json['can_delete'] as bool? ?? false,
+  likesCount: (json['likes_count'] as num?)?.toInt() ?? 0,
+  liked: json['liked'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$PostCommentToJson(_PostComment instance) =>
@@ -29,4 +31,6 @@ Map<String, dynamic> _$PostCommentToJson(_PostComment instance) =>
       'created_at': instance.createdAt.toIso8601String(),
       'author': instance.author,
       'can_delete': instance.canDelete,
+      'likes_count': instance.likesCount,
+      'liked': instance.liked,
     };

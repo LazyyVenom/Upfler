@@ -12,6 +12,7 @@ interface CommentThreadProps {
   onToggle: () => void;
   onDelete: (comment: PostComment) => Promise<boolean>;
   onReply: (comment: PostComment) => void;
+  onLike: (comment: PostComment) => void;
 }
 
 export function CommentThread({
@@ -23,6 +24,7 @@ export function CommentThread({
   onToggle,
   onDelete,
   onReply,
+  onLike,
 }: CommentThreadProps) {
   const row = (item: PostComment) => ({
     comment: item,
@@ -30,6 +32,7 @@ export function CommentThread({
     isOwn: Boolean(myUsername) && item.author.username.toLowerCase() === myUsername,
     onDelete,
     onReply,
+    onLike,
   });
 
   return (

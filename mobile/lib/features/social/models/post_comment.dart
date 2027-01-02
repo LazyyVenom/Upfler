@@ -15,6 +15,8 @@ abstract class PostComment with _$PostComment {
     @JsonKey(name: 'created_at') required DateTime createdAt,
     required PostAuthor author,
     @JsonKey(name: 'can_delete') @Default(false) bool canDelete,
+    @JsonKey(name: 'likes_count') @Default(0) int likesCount,
+    @Default(false) bool liked,
   }) = _PostComment;
 
   factory PostComment.fromJson(Map<String, dynamic> json) =>
