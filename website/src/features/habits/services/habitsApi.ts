@@ -2,6 +2,7 @@ import api, { endpoints } from "@/core/api/client";
 import type { Page, TargetTypeApi } from "@/core/api/types";
 import type { PublishingType } from "@/shared/types/publishing_types";
 import { apiPath } from "@/core/api/path";
+import type { FollowListItem } from "@/features/social/services/followsApi";
 
 export interface HabitTemplateDetails {
   id: string;
@@ -13,6 +14,7 @@ export interface HabitTemplateDetails {
   unit_name: string;
   unit_abbreviation: string | null;
   is_owner: boolean;
+  people_count: number;
 }
 
 export interface UpdateTemplatePayload {
@@ -71,6 +73,18 @@ export async function fetchCategoryTemplates(
     params: { category_id: categoryId, size },
   });
   return res.data.items;
+}
+
+export async function fetchHabitPeople(
+  templateId: string,
+  page: number,
+  size = 20,
+): Promise<Page<FollowListItem>> {
+  const res = await api.get<Page<FollowListItem>>(
+    apiPath(endpoints.habits_templates, templateId, "people"),
+    { params: { page, size } },
+  );
+  return res.data;
 }
 
 export async function takeHabitTemplate(

@@ -69,6 +69,7 @@ abstract final class FollowSources {
   static const suggested = 'suggested';
   static const profile = 'profile';
   static const followList = 'follow_list';
+  static const habit = 'habit';
   static const near = 'near';
 }
 

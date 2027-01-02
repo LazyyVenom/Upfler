@@ -36,6 +36,7 @@ function SuggestedHabitsCard({
             template_id={habit.id}
             name={habit.name}
             category={habit.category_name}
+            people={habit.people_count}
             note={habit.reason ?? undefined}
             actions={
               <AddHabitButton

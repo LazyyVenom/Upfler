@@ -105,6 +105,7 @@ class _StartNewHabitSectionState extends ConsumerState<StartNewHabitSection> {
                 HabitTemplateTile(
                   name: template.name,
                   category: template.categoryName,
+                  people: template.peopleCount,
                   onTap: () => showHabitTakeSheet(context, template),
                 ),
             ],

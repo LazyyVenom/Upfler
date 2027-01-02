@@ -43,17 +43,17 @@ class FollowListState {
   }
 }
 
-class FollowListController extends AsyncNotifier<FollowListState> {
-  FollowListController(this.key);
-
-  final FollowListKey key;
-
+abstract class PeopleListController extends AsyncNotifier<FollowListState> {
   FollowRepository get _repository => ref.read(followRepositoryProvider);
+
+  String get source;
+
+  Future<Page<FollowListItem>> fetchPage(int page);
 
   @override
   Future<FollowListState> build() async {
     ref.watch(currentUsernameProvider);
-    final page = await _fetch(1);
+    final page = await fetchPage(1);
     return FollowListState(
       items: page.items,
       page: page.page,
@@ -70,7 +70,7 @@ class FollowListController extends AsyncNotifier<FollowListState> {
     final viewer = ref.read(currentUsernameProvider);
     state = AsyncData(current.copyWith(loadingMore: true));
     try {
-      final page = await _fetch(current.page + 1);
+      final page = await fetchPage(current.page + 1);
       if (!_stillSignedInAs(viewer)) return;
       final latest = state.value ?? current;
       state = AsyncData(
@@ -101,12 +101,12 @@ class FollowListController extends AsyncNotifier<FollowListState> {
       if (wasFollowing) {
         await _repository.unfollow(username);
         ref.track(AnalyticsEvents.userUnfollowed, {
-          AnalyticsProps.source: FollowSources.followList,
+          AnalyticsProps.source: source,
         });
       } else {
         await _repository.follow(username);
         ref.track(AnalyticsEvents.userFollowed, {
-          AnalyticsProps.source: FollowSources.followList,
+          AnalyticsProps.source: source,
         });
       }
     } catch (_) {
@@ -129,8 +129,18 @@ class FollowListController extends AsyncNotifier<FollowListState> {
       ),
     );
   }
+}
 
-  Future<Page<FollowListItem>> _fetch(int page) {
+class FollowListController extends PeopleListController {
+  FollowListController(this.key);
+
+  final FollowListKey key;
+
+  @override
+  String get source => FollowSources.followList;
+
+  @override
+  Future<Page<FollowListItem>> fetchPage(int page) {
     return switch (key.mode) {
       FollowListMode.followers => _repository.fetchFollowers(
         key.username,

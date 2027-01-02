@@ -120,7 +120,7 @@ Future<void> _pumpDetail(
       GoRoute(
         path: '/today',
         builder: (context, state) => const Scaffold(body: Text('TODAY PAGE')),
-        routes: [habitDetailRoute()],
+        routes: [habitDetailRoute(), habitPeopleRoute()],
       ),
     ],
   );
@@ -151,6 +151,7 @@ FakeResponderAdapter _ownAdapter({
   int statsStatus = 200,
   List<Map<String, dynamic>>? logs,
   List<String>? deletedPaths,
+  List<Map<String, dynamic>> people = const [],
 }) {
   return FakeResponderAdapter((options) {
     final path = options.path;
@@ -159,7 +160,19 @@ FakeResponderAdapter _ownAdapter({
       return (204, null);
     }
     if (path == '/habits/templates/$_templateId') {
-      return (200, _templateJson);
+      return (200, {..._templateJson, 'people_count': people.length});
+    }
+    if (path == '/habits/templates/$_templateId/people') {
+      return (
+        200,
+        {
+          'items': people,
+          'total': people.length,
+          'page': 1,
+          'size': 20,
+          'pages': 1,
+        },
+      );
     }
     if (path == '/habits/me') {
       return (200, adopted ? [_userHabitJson] : <Map<String, dynamic>>[]);
@@ -210,6 +223,30 @@ void main() {
     );
     expect(logsRequest.queryParameters['template_id'], _templateId);
     expect(logsRequest.queryParameters['to_date'], '2026-10-14');
+  });
+
+  testWidgets('shows who else does the habit', (tester) async {
+    final adapter = _ownAdapter(
+      people: [
+        {
+          'username': 'grace',
+          'name': 'Grace Hopper',
+          'avatar_url': null,
+          'you_follow': false,
+          'follows_you': false,
+        },
+      ],
+    );
+    await _pumpDetail(
+      tester,
+      adapter: adapter,
+      location: '/today/habits/$_templateId',
+    );
+
+    await tester.tap(find.text('1 person does this'));
+    await tester.pumpAndSettle();
+    expect(find.text('@grace'), findsOneWidget);
+    expect(find.text('Follow'), findsOneWidget);
   });
 
   testWidgets('logging from the detail page refreshes it', (tester) async {

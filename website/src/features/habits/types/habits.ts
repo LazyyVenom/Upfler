@@ -24,4 +24,5 @@ export type TemplateData = {
   unit_name: string;
   unit_abbreviation: string | null;
   is_owner: boolean;
+  people_count: number;
 };

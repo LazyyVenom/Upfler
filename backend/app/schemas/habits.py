@@ -24,6 +24,7 @@ class HabitTemplateResponse(BaseModel):
     unit_name: str
     unit_abbreviation: str | None = None
     is_owner: bool = False
+    people_count: int = 0
 
 
 class SuggestedHabitResponse(HabitTemplateResponse):

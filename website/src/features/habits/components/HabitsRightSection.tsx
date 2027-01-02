@@ -11,6 +11,7 @@ import AddHabitButton from "./AddHabitButton";
 import { HabitIcon } from "./HabitIcon";
 import HabitTemplateOwnerActions from "./HabitTemplateOwnerActions";
 import { FailureInline } from "@/shared/components/Failure";
+import { countLabel } from "@/shared/utils/plural";
 
 const SEARCH_DEBOUNCE_MS = 250;
 const ALL_CATEGORIES: DropdownOption = { value: "", label: "All categories" };
@@ -21,6 +22,7 @@ interface HabitTemplateSmallProps {
   category: string;
   note?: string;
   showCategory?: boolean;
+  people?: number;
   actions?: React.ReactNode;
 }
 
@@ -30,8 +32,16 @@ export function HabitTemplateSmall({
   category,
   note,
   showCategory = true,
+  people = 0,
   actions,
 }: HabitTemplateSmallProps) {
+  const details = [
+    !note && people > 0 ? countLabel(people, "person", "people") : null,
+    note ?? (showCategory ? category : null),
+  ]
+    .filter(Boolean)
+    .join(" \u00b7 ");
+
   return (
     <div className="flex items-center gap-1 transition-all group lg:px-2.5 lg:border lg:border-ui-border/70 lg:rounded-xl lg:bg-ui-surface/60 lg:hover:border-ui-border-bold lg:hover:bg-ui-hover/60 lg:shadow-2xs">
       <Link
@@ -45,9 +55,9 @@ export function HabitTemplateSmall({
           <span className="font-semibold text-sm lg:text-xs text-ui-text group-hover:text-ui-accent transition-colors truncate leading-tight">
             {name}
           </span>
-          {showCategory && (
+          {details && (
             <span className="text-[11px] text-ui-text-muted truncate leading-tight mt-0.5">
-              {note ?? category}
+              {details}
             </span>
           )}
         </div>
@@ -97,6 +107,7 @@ function YourHabitTemplates() {
               name={tpl.name}
               template_id={tpl.id}
               category={tpl.category_name}
+              people={tpl.people_count}
               actions={
                 tpl.is_owner && (
                   <div className="-mr-2 lg:-my-1.5">
@@ -186,6 +197,7 @@ function HabitTemplatesYouTaken() {
               name={tpl.name}
               template_id={tpl.id}
               category={tpl.category_name}
+              people={tpl.people_count}
               actions={
                 <AddHabitButton
                   source="habits"

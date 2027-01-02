@@ -10,6 +10,7 @@ class HabitTemplateTile extends StatelessWidget {
     required this.name,
     required this.category,
     this.note,
+    this.people = 0,
     required this.onTap,
     this.trailing,
   });
@@ -17,8 +18,15 @@ class HabitTemplateTile extends StatelessWidget {
   final String name;
   final String category;
   final String? note;
+  final int people;
   final VoidCallback onTap;
   final Widget? trailing;
+
+  String get _details => switch (people) {
+    0 => category,
+    1 => '1 person \u00b7 $category',
+    _ => '$people people \u00b7 $category',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +66,7 @@ class HabitTemplateTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 UiText(
-                  note ?? category,
+                  note ?? _details,
                   size: UiTextSize.s11,
                   color: ui.textMuted,
                   maxLines: 1,

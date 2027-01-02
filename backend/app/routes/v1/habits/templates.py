@@ -16,6 +16,8 @@ from app.schemas.habits import (
     HabitTemplateResponse,
     SuggestedHabitResponse,
 )
+from app.schemas.social.follows import ShortFollowersResponse
+from app.services.habit_people import list_habit_people
 from app.services.habit_suggestions import suggest_habits
 from app.services.habits import (
     create_template,
@@ -74,6 +76,15 @@ def get_habit_template(
     user: User | None = Depends(get_optional_current_user),
 ):
     return get_template_or_404(db, template_id, user.id if user else None)
+
+
+@router.get("/{template_id}/people", response_model=Page[ShortFollowersResponse])
+def list_people_with_habit(
+    template_id: UUID = Path(..., description="ID of the habit template"),
+    db: Session = Depends(get_db),
+    user: User | None = Depends(get_optional_current_user),
+):
+    return paginate(list_habit_people(db, template_id, user.id if user else None))
 
 
 @router.patch("/{template_id}", response_model=HabitTemplateResponse)

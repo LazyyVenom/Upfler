@@ -11,9 +11,7 @@ from app.models.habits.user_habits import UserHabit
 from app.models.user_interests import UserInterest
 from app.models.users import User
 from app.schemas.habits import HabitTemplateResponse, SuggestedHabitResponse
-from app.services.blocks import not_blocked_clause
-from app.services.habits import build_template_query
-from app.services.visibility import active_user_clause
+from app.services.habits import build_template_query, shared_habit_clause
 
 POPULAR_FROM = 3
 SIGNAL_CAP = 3
@@ -29,13 +27,7 @@ def _public_habit_counts(db: Session, user: User):
     return (
         db.query(UserHabit.template_id, func.count())
         .join(User, User.id == UserHabit.user_id)
-        .filter(
-            UserHabit.user_id != user.id,
-            UserHabit.is_active.is_(True),
-            UserHabit.publishing_type == PublishingType.PUBLIC,
-            active_user_clause(),
-            not_blocked_clause(user.id, UserHabit.user_id),
-        )
+        .filter(shared_habit_clause(user.id))
         .group_by(UserHabit.template_id)
     )
 
@@ -50,7 +42,7 @@ def _reason(category: str, following: int, interested: bool, similar: int, popul
     if similar:
         return "People with your habits do this"
     if popular >= POPULAR_FROM:
-        return "Popular on UpFler"
+        return f"{popular} people do this"
     return None
 
 
